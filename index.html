@@ -1,0 +1,2399 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Labirinto de Marcadores</title>
+<style>
+/* =========================================================
+   1. TOKENS E BASE
+   ========================================================= */
+:root {
+  color-scheme: dark;
+  font-family: Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --bg-1: #20395c; --bg-2: #0b1327;
+  --card: #15243b; --card-head: #1c304d; --line: #3a506c;
+  --ink: #e9f2ff; --muted: #b4c5da;
+  --gold: #ffd56c; --teal: #69e6c0; --orange: #ffb84d; --red: #ff7b72; --violet: #bc9ef8; --sky: #7cc4ff;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0; min-height: 100vh; color: var(--ink);
+  background: radial-gradient(ellipse at top, var(--bg-1) 0%, var(--bg-2) 65%); background-color: var(--bg-2);
+}
+.wrap { max-width: 1320px; margin: 0 auto; padding: 20px 16px; }
+.hidden { display: none !important; }
+.subtle { color: var(--muted); font-size: 13px; }
+b.v { color: var(--violet); } b.g { color: var(--gold); } b.t { color: var(--teal); }
+
+button {
+  padding: 11px 10px; border: 0; border-radius: 12px; font: inherit; font-weight: 750; cursor: pointer;
+  color: #102039; background: var(--gold); transition: transform .1s, opacity .2s, background .2s;
+}
+button:active:not(:disabled) { transform: scale(.97); }
+button:disabled { opacity: .4; cursor: not-allowed; }
+button.secondary { background: #354d6b; color: #f4f8ff; }
+button.green { background: #62dfab; }
+button.danger { background: #ff938a; }
+button.ghost { background: transparent; color: var(--ink); border: 1px solid #50698a; }
+:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+.btns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.wide { grid-column: 1 / -1; }
+
+select, input {
+  width: 100%; padding: 11px 12px; margin: 6px 0 10px; background: #0d1d34; color: #fff;
+  border: 1px solid #4b6582; border-radius: 11px; font-size: 16px;
+}
+input.mono { font-family: ui-monospace, Consolas, monospace; }
+input[readonly] { opacity: .75; }
+label { font-size: 13px; font-weight: 700; color: #d0def1; }
+
+.card { border: 1px solid var(--line); border-radius: 20px; background: var(--card); box-shadow: 0 15px 40px #0005; overflow: hidden; }
+.cardhead { padding: 14px 20px; border-bottom: 1px solid #344963; background: var(--card-head); }
+.cardhead strong { font-size: 18px; }
+.cardhead small { display: block; color: #b9cce3; margin-top: 4px; }
+
+/* =========================================================
+   2. TELA INICIAL
+   ========================================================= */
+.hero-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap; margin-bottom: 18px; }
+.hero-head h1 { font-size: clamp(28px, 4vw, 44px); margin: 4px 0; }
+.hero-head p { margin: 0; color: var(--muted); max-width: 720px; line-height: 1.55; }
+.progress { min-width: 260px; }
+.bar { height: 12px; background: #0c1d32; border: 1px solid #415c7a; border-radius: 10px; overflow: hidden; margin-top: 6px; }
+.bar > i { display: block; height: 100%; background: linear-gradient(90deg, var(--teal), var(--gold)); width: 0; transition: width .5s; }
+
+.worlds { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.world { padding: 16px; }
+.world h2 { margin: 0 0 2px; font-size: 20px; display: flex; justify-content: space-between; align-items: center; }
+.world .wdesc { color: var(--muted); font-size: 13px; margin: 0 0 12px; }
+.badge { font-size: 12px; padding: 3px 9px; border-radius: 20px; background: #24395a; color: #d4e6fb; font-weight: 700; }
+.tiles { display: grid; gap: 8px; }
+.tile {
+  display: grid; grid-template-columns: 44px 1fr auto; align-items: center; gap: 12px; text-align: left;
+  background: #1b2d48; color: var(--ink); border: 2px solid #33496a; padding: 10px 12px; border-radius: 14px;
+}
+.tile:hover:not(:disabled) { border-color: var(--gold); transform: translateY(-1px); }
+.tile .ico { font-size: 26px; text-align: center; }
+.tile .tt { font-weight: 800; }
+.tile .td { display: block; font-size: 12.5px; color: var(--muted); font-weight: 400; margin-top: 2px; }
+.tile .st { color: var(--gold); letter-spacing: 2px; font-size: 15px; white-space: nowrap; }
+.tile.done { border-color: #2f7d66; }
+.tile:disabled { opacity: .5; }
+
+.home-bottom { display: grid; grid-template-columns: 1.3fr 1fr; gap: 16px; margin-top: 16px; }
+.achs { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+.ach { background: #1b2d48; border: 1px solid #33496a; border-radius: 12px; padding: 9px 10px; font-size: 12.5px; color: var(--muted); }
+.ach b { display: block; color: var(--ink); font-size: 13.5px; }
+.ach .ai { font-size: 22px; }
+.ach.locked { filter: grayscale(1); opacity: .45; }
+.pad { padding: 18px 20px; }
+.pad h3 { margin: 0 0 10px; }
+.pad p, .pad li { font-size: 14px; color: #cbd8e9; line-height: 1.6; }
+.pad ul { padding-left: 20px; margin: 6px 0; }
+.row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+.switch { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); margin-top: 12px; }
+.switch input { width: auto; margin: 0; }
+
+/* =========================================================
+   3. TELA DE JOGO
+   ========================================================= */
+.topbar { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; flex-wrap: wrap; }
+.topbar h1 { font-size: clamp(20px, 2.6vw, 28px); margin: 0; flex: 1; min-width: 200px; }
+.topbar h1 small { display: block; font-size: 13px; color: var(--muted); font-weight: 600; }
+.board { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(330px, .85fr); gap: 16px; align-items: start; }
+.mapwrap { padding: 12px; background: radial-gradient(ellipse at center, #213d56, #14273e); }
+#maze { display: block; width: 100%; height: auto; }
+.legend { padding: 10px 17px 14px; display: flex; gap: 14px; flex-wrap: wrap; color: #becddf; font-size: 12px; }
+.legend b { color: #fff; }
+details.formal { border-top: 1px solid #344963; padding: 12px 18px 16px; }
+details.formal summary { cursor: pointer; font-weight: 800; }
+.formal-def { font-family: ui-monospace, Consolas, monospace; font-size: 14px; color: #dce8f7; line-height: 1.7; margin-top: 8px; }
+
+table.grid { border-collapse: collapse; width: 100%; margin-top: 8px; font-family: ui-monospace, Consolas, monospace; font-size: 13.5px; }
+table.grid th, table.grid td { border: 1px solid #3b516d; padding: 5px 7px; text-align: center; }
+table.grid th { background: #1c304d; }
+table.grid td.l { text-align: left; font-weight: 700; }
+table.grid td.fin { color: var(--gold); font-weight: 800; }
+table.grid tr.cur td { background: #2a3f22; }
+table.grid td.cur { background: #795a1e; color: #fff0bd; }
+table.grid tr.pick { cursor: pointer; }
+table.grid tr.pick:hover td { background: #23395a; }
+table.grid tr.sel td { background: #5b4a14; color: #fff0bd; }
+table.grid tr.ok td { background: #133b34; }
+table.grid tr.no td { background: #40282e; }
+
+.side { padding: 18px; }
+.hud { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+.chip { display: inline-flex; align-items: center; gap: 4px; border: 1px solid #617493; padding: 5px 10px; border-radius: 100px; font-size: 13px; color: #d4e6fb; background: #14243e; }
+.letters { display: flex; gap: 6px; flex-wrap: wrap; min-height: 46px; align-items: center; margin: 6px 0 12px; }
+.letter { border: 1px solid #5d7494; background: #213451; border-radius: 8px; width: 38px; height: 43px; display: grid; place-items: center; font-size: 20px; font-weight: 800; transition: background .2s, transform .2s; }
+.letter.now { background: #795a1e; border-color: #ffdc7b; color: #fff0bd; transform: translateY(-3px); }
+.letter.done { background: #175747; border-color: #65e8b6; }
+.letter.eps { width: auto; padding: 0 10px; font-size: 15px; border-style: dashed; border-color: var(--violet); color: var(--violet); }
+.task { background: #1d2f4b; border: 1px dashed #5d7a9c; border-radius: 12px; padding: 11px 13px; line-height: 1.55; font-size: 14.5px; margin-bottom: 12px; }
+.status { background: #0c1d32; border: 1px solid #415c7a; border-left: 4px solid #e3bd66; border-radius: 12px; line-height: 1.55; padding: 12px 13px; margin-top: 12px; min-height: 60px; font-size: 14px; }
+.status.ok { border-left-color: #6be0a8; background: #133b34; }
+.status.bad { border-left-color: var(--red); background: #40282e; }
+.status .why { margin: 6px 0 0; padding-left: 18px; font-family: ui-monospace, Consolas, monospace; font-size: 13px; }
+.opts { display: grid; gap: 8px; }
+.opt { text-align: left; background: #24395a; color: var(--ink); border: 1px solid #4b6582; font-weight: 650; line-height: 1.4; }
+.opt:hover:not(:disabled) { border-color: var(--gold); }
+.opt.right { background: #175747; border-color: #65e8b6; }
+.opt.wrong { background: #5a2229; border-color: var(--red); }
+.toks { display: flex; flex-wrap: wrap; gap: 5px; margin: -4px 0 10px; }
+.toks button { padding: 6px 10px; font-size: 13px; border-radius: 8px; background: #24395a; color: var(--ink); font-family: ui-monospace, Consolas, monospace; }
+.toks button.sym { background: #4a3c13; color: #ffe3a0; }
+.toks button.eps { background: #3b2f5c; color: #d9c8ff; }
+.traceWrap { margin-top: 14px; padding-top: 10px; border-top: 1px solid #3b506b; }
+.traceWrap .scroll { max-height: 210px; overflow: auto; }
+.resline { font-family: ui-monospace, Consolas, monospace; font-size: 13px; }
+
+/* =========================================================
+   4. SVG DO MAPA
+   ========================================================= */
+.maptitle { font-size: 15px; fill: #eacb86; font-weight: 750; }
+.hall-outer { fill: none; stroke: #738497; stroke-width: 48; stroke-linecap: round; stroke-linejoin: round; }
+.hall-inner { fill: none; stroke: #314354; stroke-width: 38; stroke-linecap: round; stroke-linejoin: round; }
+.hall-outer.loop { stroke-width: 34; } .hall-inner.loop { stroke-width: 25; }
+.hall-tile { fill: none; stroke: #40586a; stroke-width: 1.4; stroke-dasharray: 6 15; }
+.travel { fill: none; stroke: #79f5bb; stroke-width: 8; stroke-linecap: round; stroke-linejoin: round; opacity: 0; filter: url(#glow); }
+.travel.on { opacity: .95; stroke-dasharray: 12 9; animation: flow 1s linear infinite; }
+.travel.eps { stroke: var(--violet); }
+.travel.route { stroke: var(--sky); opacity: .95; stroke-dasharray: none; animation: none; }
+.travel.hint { opacity: .6; stroke: var(--gold); stroke-dasharray: 4 8; animation: flow 1.4s linear infinite; }
+.door { fill: #f4ce79; stroke: #513c21; stroke-width: 3; }
+.door.eps { fill: var(--violet); }
+.door.unknown { fill: #2b3c55; stroke: var(--gold); stroke-dasharray: 5 4; }
+.door-g.pick { cursor: pointer; }
+.door-g.pick:hover .door, .door-g.pick:focus-visible .door { stroke: #fff; stroke-width: 4; }
+.door-g.hint .door { fill: #fff3b0; stroke: var(--gold); stroke-width: 4; animation: pulse 1.2s ease-in-out infinite; }
+.door-text { font-size: 16px; font-weight: 900; fill: #252337; text-anchor: middle; dominant-baseline: middle; pointer-events: none; }
+.door-g.unk .door-text { fill: var(--gold); }
+.room { outline: none; }
+.room-wall { fill: #314258; stroke: #8399ae; stroke-width: 5; }
+.room-floor { fill: #1e3447; stroke: #728697; stroke-width: 2; transition: fill .25s; }
+.room-ring { fill: none; stroke: var(--gold); stroke-width: 3; }
+.room .rname { font-size: 16px; font-weight: 850; fill: #f0f7ff; text-anchor: middle; }
+.room .rdesc { font-size: 10.5px; fill: #c6d7eb; text-anchor: middle; }
+.start-tag rect { fill: #ffcf6b; } .start-tag text { font-size: 11px; font-weight: 900; fill: #102039; }
+.room .token, .room .mark, .room .herot { display: none; }
+.token circle { fill: #21ac82; stroke: #b7ffdd; stroke-width: 2; }
+.mark circle { fill: #7a5a14; stroke: #ffe08a; stroke-width: 2; }
+.herot circle { fill: #1d4f7a; stroke: var(--sky); stroke-width: 2.5; }
+.room.active .room-floor { fill: #1e6257; stroke: #8effc9; stroke-width: 3; }
+.room.active .token { display: block; animation: pop .35s ease-out; transform-box: fill-box; transform-origin: center; }
+.room.marked .room-floor { stroke: var(--gold); stroke-width: 4; stroke-dasharray: 9 5; }
+.room.marked .mark { display: block; }
+.room.hero .herot { display: block; }
+.room.hero .room-wall { stroke: var(--sky); }
+.room.focus .room-wall { stroke: #fff; stroke-width: 7; animation: pulse 1.1s ease-in-out infinite; }
+.room.missing .room-floor { fill: #6b4a12; stroke: var(--orange); stroke-width: 5; stroke-dasharray: none; animation: pulse 1s ease-in-out infinite; }
+.room.extra .room-floor { fill: #5a2229; stroke: var(--red); stroke-width: 5; stroke-dasharray: none; }
+#maze.marking .room { cursor: pointer; }
+#maze.marking .room:hover .room-wall, #maze .room:focus-visible .room-wall { stroke: #fff; stroke-width: 6; }
+#maze.shake { animation: shake .35s; }
+
+/* =========================================================
+   5. MODAL, TOAST, ANIMAÇÕES
+   ========================================================= */
+.modal { position: fixed; inset: 0; background: #050b18cc; display: grid; place-items: center; padding: 16px; z-index: 10; }
+.modal-box { width: min(560px, 100%); max-height: calc(100vh - 32px); overflow: auto; background: var(--card); border: 1px solid #50698a; border-radius: 20px; padding: 24px; animation: pop .3s ease-out; }
+.modal-box h2 { margin: 0 0 6px; }
+.modal-stars { font-size: 42px; color: var(--gold); letter-spacing: 6px; margin: 6px 0; text-align: center; }
+.modal-body { color: #cbd8e9; line-height: 1.6; font-size: 14.5px; }
+.modal-body ul { padding-left: 20px; }
+.modal-box .btns { margin-top: 16px; }
+.concept { background: #0c1d32; border: 1px solid #415c7a; border-radius: 12px; padding: 10px 13px; margin: 10px 0; font-size: 14px; }
+.toast-area { position: fixed; right: 16px; bottom: 16px; display: grid; gap: 8px; z-index: 20; }
+.toast { background: #1f3350; border: 1px solid var(--gold); border-radius: 14px; padding: 10px 14px; box-shadow: 0 10px 30px #0008; animation: pop .3s ease-out; font-size: 14px; max-width: 300px; }
+.toast b { color: var(--gold); }
+@keyframes pulse { 50% { opacity: .45; } }
+@keyframes flow { to { stroke-dashoffset: -42; } }
+@keyframes pop { from { transform: scale(.4); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+@keyframes shake { 25% { transform: translateX(-8px); } 50% { transform: translateX(8px); } 75% { transform: translateX(-4px); } }
+
+/* =========================================================
+   6. PROTÓTIPO, CONHECIMENTO E QR CODE
+   ========================================================= */
+.proto { display: inline-block; font-size: 12px; font-weight: 800; letter-spacing: .08em; color: #102039; background: var(--orange); padding: 4px 10px; border-radius: 20px; }
+.hero-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+.know-layout { display: grid; grid-template-columns: 270px minmax(0, 1fr); gap: 16px; align-items: start; }
+.know-nav { padding: 10px; display: grid; gap: 6px; }
+.knav { display: grid; grid-template-columns: 30px 1fr; gap: 8px; align-items: center; text-align: left; background: #1b2d48; color: var(--ink); border: 2px solid #33496a; padding: 9px 10px; }
+.knav span:first-child { font-size: 20px; text-align: center; }
+.knav small { display: block; font-size: 11.5px; color: var(--muted); font-weight: 500; }
+.knav.on { border-color: var(--gold); background: #24395a; }
+.know-body { padding: 22px 26px; line-height: 1.65; color: #d6e2f1; font-size: 15px; }
+.know-body h2 { margin: 2px 0 12px; color: var(--ink); }
+.know-body h4 { margin: 22px 0 6px; color: var(--gold); font-size: 16px; }
+.know-body code { background: #0c1d32; border: 1px solid #355070; border-radius: 6px; padding: 1px 6px; color: #fff0bd; }
+.know-body ul, .know-body ol { padding-left: 22px; }
+.klevel { font-size: 12px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--teal); }
+.example { background: #10233a; border-left: 4px solid var(--teal); border-radius: 10px; padding: 10px 14px; margin: 10px 0; font-size: 14.5px; }
+table.kt { max-width: 640px; font-size: 13.5px; }
+table.kt td { text-align: left; }
+.kq { background: #17283f; border: 1px solid #33496a; border-radius: 12px; padding: 10px 14px; margin: 10px 0; }
+.kq p { margin: 0 0 8px; }
+.kopts { display: flex; flex-wrap: wrap; gap: 8px; }
+.kopts button { padding: 8px 12px; font-weight: 600; }
+.kopts button.kok { background: #1f7a5f; }
+.kopts button.kbad { background: #8a3a3a; }
+.kfb { margin-top: 8px; font-size: 14px; }
+.knext { justify-content: space-between; margin-top: 24px; }
+.refs li { margin-bottom: 8px; }
+.qrbox { display: grid; justify-items: center; gap: 8px; margin-top: 14px; }
+.qrbox canvas { width: min(260px, 70vw); height: auto; image-rendering: pixelated; border-radius: 8px; }
+#shareUrl { width: 100%; margin-top: 4px; }
+@media (max-width: 980px) {
+  .know-layout { grid-template-columns: 1fr; }
+  .know-nav { position: static; grid-auto-flow: column; grid-auto-columns: minmax(170px, 1fr); overflow-x: auto; }
+  .know-body { padding: 18px 16px; }
+}
+@media (max-width: 980px) {
+  .board, .home-bottom, .worlds { grid-template-columns: 1fr; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
+</style>
+</head>
+<body>
+
+<!-- ======================= TELA INICIAL ======================= -->
+<main id="home" class="wrap">
+  <header class="hero-head">
+    <div>
+      <span class="proto">PROTÓTIPO · PROPOSTA EM AVALIAÇÃO</span>
+      <h1>🗝️ Labirinto de Marcadores</h1>
+      <p>Um jogo para aprender <b>autômatos finitos não determinísticos (AFND)</b>. Cada sala é um estado,
+         cada porta é uma transição e cada explorador ♟ é um estado ativo. Num AFND os exploradores
+         se duplicam, atravessam portais ε e a palavra é aceita se <b>pelo menos um</b> chegar ao tesouro.</p>
+      <div class="hero-actions">
+        <button id="btnKnow">📚 Conhecimento (teoria e exemplos)</button>
+        <button id="btnHow" class="secondary">🎮 Como jogar</button>
+        <button id="btnShare" class="secondary">📱 QR code do jogo</button>
+      </div>
+    </div>
+    <div class="progress">
+      <div class="subtle" id="progText">Progresso</div>
+      <div class="bar"><i id="progBar"></i></div>
+    </div>
+  </header>
+
+  <div id="worlds" class="worlds"></div>
+
+  <div class="home-bottom">
+    <section class="card pad">
+      <h3>🏅 Conquistas</h3>
+      <div id="achs" class="achs"></div>
+    </section>
+    <section class="card pad">
+      <h3>🎲 Como funciona</h3>
+      <ul>
+        <li>Cada nível treina uma ideia de AFND. Comece pelo tutorial.</li>
+        <li>Errou? Tudo bem: você recebe pistas cada vez mais fortes e tenta de novo. Não há vidas nem cronômetro.</li>
+        <li>As estrelas medem quantas respostas você acertou <b>de primeira</b>.</li>
+        <li>Nenhum dado pessoal é pedido. O progresso fica só neste navegador.</li>
+      </ul>
+      <div class="row">
+        <button id="btnLab" class="secondary">🎓 Laboratório do professor (extensão)</button>
+        <button id="btnGloss" class="secondary">📖 Glossário</button>
+      </div>
+      <label class="switch"><input type="checkbox" id="unlockAll"> Liberar todos os níveis (uso em sala)</label>
+      <div class="row"><button id="btnReset" class="ghost">Apagar meu progresso</button></div>
+    </section>
+  </div>
+  <footer class="subtle" style="padding:16px 2px">Labirinto de Marcadores — <b>protótipo</b> acadêmico apresentado como proposta, ainda não avaliado com estudantes.
+    Teoria da Computação, Ciência da Computação, UNIFAP, 2026.2. HTML, CSS e JavaScript nativo, sem bibliotecas.</footer>
+</main>
+
+<!-- ======================= TELA DE JOGO ======================= -->
+<main id="game" class="wrap hidden">
+  <div class="topbar">
+    <button id="btnHome" class="secondary">← Início</button>
+    <h1 id="levelTitle"></h1>
+    <button id="btnKnowLvl" class="secondary">📚 Conhecimento</button>
+    <button id="btnBrief" class="ghost">📘 Missão</button>
+  </div>
+
+  <div class="board">
+    <section class="card">
+      <div class="cardhead">
+        <strong id="mapTitle">O labirinto</strong>
+        <small>Salas = estados • portas com letra = transições • portal ε = transição vazia • parede dourada dupla = estado final</small>
+      </div>
+      <div class="mapwrap">
+        <svg id="maze" viewBox="0 0 850 580" role="img" aria-label="Mapa do autômato">
+          <defs>
+            <pattern id="floor" width="40" height="40" patternUnits="userSpaceOnUse">
+              <rect width="40" height="40" fill="#152739"/>
+              <path d="M0 0H40 M0 20H40 M0 0V40 M20 20V40" stroke="#274258" stroke-width="1.3"/>
+            </pattern>
+            <filter id="glow" filterUnits="userSpaceOnUse" x="0" y="0" width="850" height="580">
+              <feGaussianBlur stdDeviation="3" result="b"/>
+              <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+            </filter>
+          </defs>
+          <rect width="850" height="580" rx="20" fill="url(#floor)"/>
+          <rect x="14" y="14" width="822" height="552" rx="13" fill="none" stroke="#4a5d70" stroke-width="15"/>
+          <g id="corridors"></g><g id="glowing"></g><g id="doors"></g><g id="rooms"></g>
+          <text id="svgTitle" x="36" y="44" class="maptitle">MAPA</text>
+        </svg>
+      </div>
+      <div class="legend">
+        <span>♟ <b>Explorador</b> (estado ativo)</span>
+        <span>🔦 <b>Sua marcação</b></span>
+        <span>🧭 <b>Sua rota</b></span>
+        <span>🟧 <b>Faltou</b></span>
+        <span>🟥 <b>Sobrou / erro</b></span>
+        <span>🔮 <b>Portal ε</b> (não gasta letra)</span>
+      </div>
+      <details class="formal" open>
+        <summary>📐 Definição formal deste autômato</summary>
+        <div id="formal" class="formal-def"></div>
+        <table id="deltaTable" class="grid" aria-label="Tabela de transição"></table>
+        <p class="subtle">→ estado inicial • * estado final. A cada letra: S<sub>i+1</sub> = fecho-ε( ⋃<sub>q ∈ S<sub>i</sub></sub> δ(q, a<sub>i</sub>) ). Aceita ⇔ S<sub>n</sub> ∩ F ≠ ∅.</p>
+      </details>
+    </section>
+
+    <aside class="card side">
+      <div id="hud" class="hud"></div>
+      <div class="subtle">Fita de entrada:</div>
+      <div id="tape" class="letters"></div>
+      <div id="task" class="task"></div>
+      <div id="controls"></div>
+      <div id="status" class="status" aria-live="polite"></div>
+      <div id="traceWrap" class="traceWrap hidden">
+        <strong>📋 Conjuntos de estados ativos</strong>
+        <div class="scroll"><table id="trace" class="grid"></table></div>
+      </div>
+    </aside>
+  </div>
+</main>
+
+<!-- ======================= CONHECIMENTO ======================= -->
+<main id="know" class="wrap hidden">
+  <div class="topbar">
+    <button id="knowBack" class="secondary">← Início</button>
+    <h1>📚 Conhecimento<small>Teoria de AFND em linguagem simples, do conhecimento prévio ao avançado, com exemplos e testes rápidos</small></h1>
+  </div>
+  <div class="know-layout">
+    <nav id="knowNav" class="card know-nav" aria-label="Seções do conhecimento"></nav>
+    <article id="knowBody" class="card know-body"></article>
+  </div>
+</main>
+
+<div id="modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+  <div class="modal-box">
+    <h2 id="modalTitle"></h2>
+    <div id="modalStars" class="modal-stars"></div>
+    <div id="modalBody" class="modal-body"></div>
+    <div id="modalBtns" class="btns"></div>
+  </div>
+</div>
+<div id="toasts" class="toast-area" aria-live="polite"></div>
+
+<script>
+/* =============================================================
+   1. AUTÔMATOS
+   Cada AFND M = (Q, Σ, δ, q0, F) + desenho. δ é derivada das arestas
+   (edges), que são a única fonte da verdade (isso permite “apagar” portas
+   na fase do Arquiteto).
+   ============================================================= */
+const AUTOMATA = {
+  ref: {
+    name: 'Modelo de referência', language: 'somente a palavra "ab"',
+    start: 'q0', finals: ['qF'], roomW: 136, roomH: 104,
+    samples: ['ab', 'a', 'b', 'abb', 'aab'],
+    nodes: {
+      q0: { x: 110, y: 290, name: 'ENTRADA', icon: '🚩' },
+      qE: { x: 110, y: 470, name: 'SALA SECRETA', icon: '🔮' },
+      q1: { x: 400, y: 110, name: 'GALERIA', icon: '🛡️' },
+      q2: { x: 400, y: 470, name: 'ENCRUZILHADA', icon: '🧭' },
+      qF: { x: 700, y: 110, name: 'TESOURO', icon: '🏆' },
+      qD: { x: 700, y: 470, name: 'BECO SEM SAÍDA', icon: '💀' },
+    },
+    edges: [
+      { from: 'q0', to: 'qE', letters: ['ε'], d: 'M110 290 V470', lx: 110, ly: 383 },
+      { from: 'q0', to: 'q1', letters: ['a'], d: 'M110 290 V110 H400', lx: 255, ly: 110 },
+      { from: 'q0', to: 'q2', letters: ['a'], d: 'M110 290 H400 V470', lx: 255, ly: 290 },
+      { from: 'qE', to: 'q2', letters: ['a'], d: 'M110 470 H400', lx: 255, ly: 470 },
+      { from: 'q1', to: 'qF', letters: ['b'], d: 'M400 110 H700', lx: 550, ly: 110 },
+      { from: 'q2', to: 'qD', letters: ['b'], d: 'M400 470 H700', lx: 550, ly: 470 },
+    ],
+  },
+  ab: {
+    name: 'Termina em “ab”', language: 'palavras sobre {a, b} que terminam em "ab"',
+    start: 'q0', finals: ['q2'], roomW: 136, roomH: 104,
+    samples: ['ab', 'ba', 'aab', 'abb', 'babab'],
+    nodes: {
+      q0: { x: 130, y: 330, name: 'ENTRADA', icon: '🚩' },
+      q1: { x: 425, y: 330, name: 'PONTE', icon: '🌉' },
+      q2: { x: 720, y: 330, name: 'TESOURO', icon: '🏆' },
+    },
+    edges: [
+      { from: 'q0', to: 'q0', letters: ['a', 'b'], d: 'M102 300 V170 H158 V300', lx: 130, ly: 170 },
+      { from: 'q0', to: 'q1', letters: ['a'], d: 'M130 330 H425', lx: 278, ly: 330 },
+      { from: 'q1', to: 'q2', letters: ['b'], d: 'M425 330 H720', lx: 572, ly: 330 },
+    ],
+  },
+  abplus: {
+    name: 'Um “a” e muitos “b”', language: 'a·b⁺ (um "a" seguido de um ou mais "b")',
+    start: 'q0', finals: ['qF'], roomW: 136, roomH: 104,
+    samples: ['ab', 'abbb', 'aa', 'ba', 'abba'],
+    nodes: {
+      q0: { x: 110, y: 290, name: 'ENTRADA', icon: '🚩' },
+      qE: { x: 110, y: 470, name: 'SALA SECRETA', icon: '🔮' },
+      q1: { x: 400, y: 110, name: 'GALERIA', icon: '🛡️' },
+      q2: { x: 400, y: 470, name: 'ENCRUZILHADA', icon: '🧭' },
+      qF: { x: 700, y: 110, name: 'TESOURO', icon: '🏆' },
+      qD: { x: 700, y: 470, name: 'BECO SEM SAÍDA', icon: '💀' },
+    },
+    edges: [
+      { from: 'q0', to: 'qE', letters: ['ε'], d: 'M110 290 V470', lx: 110, ly: 383 },
+      { from: 'q0', to: 'q1', letters: ['a'], d: 'M110 290 V110 H400', lx: 255, ly: 110 },
+      { from: 'q0', to: 'q2', letters: ['a'], d: 'M110 290 H400 V470', lx: 255, ly: 290 },
+      { from: 'qE', to: 'q2', letters: ['a'], d: 'M110 470 H400', lx: 255, ly: 470 },
+      { from: 'q1', to: 'qF', letters: ['b'], d: 'M400 110 H700', lx: 550, ly: 110 },
+      { from: 'qF', to: 'qF', letters: ['b'], d: 'M672 140 V250 H728 V140', lx: 700, ly: 250 },
+      { from: 'q2', to: 'qD', letters: ['b'], d: 'M400 470 H700', lx: 550, ly: 470 },
+    ],
+  },
+  contains: {
+    name: 'Contém “aa” ou “bb”', language: 'palavras sobre {a, b} que contêm "aa" ou "bb"',
+    start: 'q0', finals: ['qF'], roomW: 136, roomH: 104,
+    samples: ['aa', 'bb', 'abab', 'abba', 'babab'],
+    nodes: {
+      q0: { x: 130, y: 290, name: 'ENTRADA', icon: '🚩' },
+      qA: { x: 425, y: 130, name: 'ECO DO A', icon: '🔔' },
+      qB: { x: 425, y: 450, name: 'ECO DO B', icon: '🥁' },
+      qF: { x: 720, y: 290, name: 'TESOURO', icon: '🏆' },
+    },
+    edges: [
+      { from: 'q0', to: 'q0', letters: ['a', 'b'], d: 'M102 250 V150 H158 V250', lx: 130, ly: 150 },
+      { from: 'q0', to: 'qA', letters: ['a'], d: 'M130 290 L425 130', lx: 277, ly: 210 },
+      { from: 'q0', to: 'qB', letters: ['b'], d: 'M130 290 L425 450', lx: 277, ly: 370 },
+      { from: 'qA', to: 'qF', letters: ['a'], d: 'M425 130 L720 290', lx: 572, ly: 210 },
+      { from: 'qB', to: 'qF', letters: ['b'], d: 'M425 450 L720 290', lx: 572, ly: 370 },
+      { from: 'qF', to: 'qF', letters: ['a', 'b'], d: 'M692 250 V150 H748 V250', lx: 720, ly: 150 },
+    ],
+  },
+  hard: {
+    name: 'Torres e túneis', language: 'palavras sobre {a, b} que terminam em "aba", "bba" ou "bb"',
+    start: 'q0', finals: ['qF', 'qG'], roomW: 120, roomH: 92,
+    samples: ['aba', 'bb', 'bba', 'baa', 'abab'],
+    nodes: {
+      q0: { x: 105, y: 290, name: 'ENTRADA', icon: '🚩' },
+      q1: { x: 320, y: 290, name: 'PÁTIO', icon: '🏛️' },
+      q2: { x: 535, y: 290, name: 'TORRE', icon: '🗼' },
+      qF: { x: 750, y: 290, name: 'TESOURO I', icon: '🏆' },
+      q3: { x: 105, y: 480, name: 'PORÃO', icon: '🕯️' },
+      q4: { x: 320, y: 480, name: 'TÚNEL', icon: '🕳️' },
+      qG: { x: 535, y: 480, name: 'TESOURO II', icon: '💎' },
+      qD: { x: 320, y: 105, name: 'ABISMO', icon: '💀' },
+    },
+    edges: [
+      { from: 'q0', to: 'q0', letters: ['a', 'b'], d: 'M80 250 V140 H130 V250', lx: 105, ly: 140 },
+      { from: 'q0', to: 'q1', letters: ['a'], d: 'M105 290 H320', lx: 212, ly: 290 },
+      { from: 'q0', to: 'q3', letters: ['ε'], d: 'M105 290 V480', lx: 105, ly: 385 },
+      { from: 'q1', to: 'q2', letters: ['b'], d: 'M320 290 H535', lx: 428, ly: 290 },
+      { from: 'q1', to: 'qD', letters: ['a'], d: 'M320 290 V105', lx: 320, ly: 198 },
+      { from: 'q2', to: 'qF', letters: ['a'], d: 'M535 290 H750', lx: 642, ly: 290 },
+      { from: 'q3', to: 'q4', letters: ['b'], d: 'M105 480 H320', lx: 212, ly: 480 },
+      { from: 'q4', to: 'qG', letters: ['b'], d: 'M320 480 H535', lx: 428, ly: 480 },
+      { from: 'q4', to: 'q1', letters: ['ε'], d: 'M320 480 V290', lx: 320, ly: 385 },
+    ],
+  },
+};
+
+/* =============================================================
+   2. MUNDOS E FASES
+   ============================================================= */
+const WORLDS = [
+  { n: 1, emoji: '🌱', name: 'Fácil — Aprender a jogar', desc: 'Estados, letras, ramificação e aceitação, um conceito por vez.' },
+  { n: 2, emoji: '🔮', name: 'Médio — Ramos e portais', desc: 'Escolha rotas sem apagar os outros ramos e domine o fecho-ε.' },
+  { n: 3, emoji: '🔥', name: 'Difícil — Mestre do labirinto', desc: 'Escreva rotas formais, siga ε em cadeia e projete autômatos.' },
+  { n: 4, emoji: '🗺️', name: 'Extensão opcional — Do AFND ao AFD', desc: 'Fora da sequência principal: descubra que todo AFND pode virar um AFD (construção de subconjuntos).' },
+];
+
+const RESPOSTA_ACEITA = [
+  { id: 'acc-mine', text: '🏆 ACEITA — porque a <b>minha rota</b> termina num estado final.' },
+  { id: 'acc-some', text: '🏆 ACEITA — porque <b>pelo menos um percurso</b> consome a palavra inteira e termina num estado final.' },
+  { id: 'rej-mine', text: '💀 REJEITADA — porque a <b>minha rota</b> não terminou num estado final.' },
+  { id: 'rej-all', text: '💀 REJEITADA — porque <b>nenhum percurso</b> que consome a palavra inteira termina num estado final.' },
+];
+
+const LEVELS = [
+  /* ---------------- MUNDO 1 ---------------- */
+  {
+    id: 'tutorial', world: 1, icon: '🎓', title: 'Tutorial guiado', type: 'tutorial', automaton: 'ref',
+    short: 'Estado, símbolo, ramificação, ε e aceitação.',
+    brief: `<p>Você vai conhecer o labirinto passo a passo. Cada <b>sala</b> é um estado, cada <b>porta</b> é uma
+      transição com uma letra e a <b>fita</b> mostra a palavra que está sendo lida.</p>
+      <div class="concept">Ideia central: num AFND, um explorador pode <b>se duplicar</b> quando há mais de uma porta com a
+      mesma letra. Todos os ramos são seguidos ao mesmo tempo.</div>`,
+    learned: ['Q, Σ, q0 e F aparecem no mapa como salas, letras, entrada e tesouros.',
+      'Mais de uma porta com a mesma letra ⇒ o explorador se duplica (não determinismo).',
+      'Portal ε: muda de sala sem gastar letra.',
+      'A palavra é aceita se, no fim da fita, pelo menos um explorador estiver num estado final.'],
+    ach: 'tutorial',
+  },
+  {
+    id: 'prever1', world: 1, icon: '🔦', title: 'Previsão sem portais', type: 'predict', automaton: 'ab',
+    words: ['ab', 'ba', 'aab', 'abb'], short: 'Marque onde estarão os exploradores a cada letra.',
+    brief: `<p>A cada letra, clique nas salas onde <b>haverá</b> exploradores depois de atravessar as portas e confira.
+      No fim da fita, decida se a palavra é aceita.</p>
+      <div class="concept">Regra: S<sub>novo</sub> = ⋃ δ(q, letra) para todo q em S. Quem não tem porta com a letra lida
+      <b>morre</b> (sai do conjunto). Atenção ao laço em q0: ele lê a e b e mantém um explorador sempre na entrada.</div>`,
+    learned: ['O conjunto de estados ativos é atualizado inteiro a cada letra.',
+      'Um laço (q0 —a,b→ q0) mantém um ramo vivo enquanto outro avança.',
+      'Este autômato reconhece palavras que terminam em “ab”.'],
+  },
+  {
+    id: 'tribunal', world: 1, icon: '⚖️', title: 'Tribunal das palavras', type: 'classify', automaton: 'contains',
+    words: ['aab', 'abab', 'bba', 'b', 'abba', 'babab'], short: 'Julgue: a palavra é aceita ou rejeitada?',
+    brief: `<p>Cada palavra chega ao tribunal. Simule <b>de cabeça</b> (ou com o dedo no mapa) e dê o veredito antes de
+      ver a simulação.</p>
+      <div class="concept">Aceita ⇔ ao terminar a fita, S<sub>n</sub> contém pelo menos um estado final.
+      Basta <b>um</b> caminho até o tesouro.</div>`,
+    learned: ['Para decidir a aceitação, basta encontrar um percurso que termine em F.',
+      'Para rejeitar, é preciso ter certeza de que nenhum percurso termina em F.',
+      'Este autômato reconhece palavras que contêm “aa” ou “bb”.'],
+  },
+  /* ---------------- MUNDO 2 ---------------- */
+  {
+    id: 'rota', world: 2, icon: '🧭', title: 'Escolha sua rota', type: 'route',
+    short: 'Destaque um caminho; os outros ramos continuam existindo.',
+    rounds: [
+      { automaton: 'ref', word: 'ab', intro: 'Escolha por qual porta a <b>sua rota 🧭</b> segue. Os ♟ mostram todos os exploradores do AFND.' },
+      { automaton: 'ref', word: 'ab', requireDifferent: true, intro: 'Mesma palavra, mas agora siga um <b>caminho diferente</b> do da rodada anterior.' },
+      { automaton: 'abplus', word: 'abb', intro: 'Novo mapa: o tesouro tem um laço “b”. Escolha sua rota para <b>abb</b>.' },
+      { automaton: 'abplus', word: 'ba', intro: 'Palavra <b>ba</b>. Tente sobreviver…' },
+    ],
+    brief: `<p>Aqui você controla um explorador especial, a <b>sua rota 🧭</b>. A cada passo, escolha uma porta válida.
+      Os outros exploradores ♟ continuam no mapa, porque o AFND segue <b>todos</b> os ramos.</p>
+      <div class="concept">Sua rota é só <b>um</b> dos percursos possíveis. Uma rota sem saída não rejeita a palavra
+      se outro ramo chegar ao tesouro.</div>`,
+    learned: ['Escolher uma rota não apaga os outros ramos do AFND.',
+      'Ramo interrompido ≠ palavra rejeitada.',
+      'Uma rota que chega a F prova a aceitação; para rejeitar, todos os percursos precisam falhar.'],
+  },
+  {
+    id: 'prever2', world: 2, icon: '🔮', title: 'Previsão com portais ε', type: 'predict', automaton: 'abplus',
+    words: ['ab', 'aa', 'abb', 'ba'], short: 'Inclua o fecho-ε em cada previsão.',
+    brief: `<p>Agora há portais ε. Antes da primeira letra você precisa marcar o <b>fecho-ε inicial</b>, e depois de
+      cada letra também deve atravessar os portais.</p>
+      <div class="concept">S<sub>0</sub> = fecho-ε({q0}) e S<sub>i+1</sub> = fecho-ε(⋃ δ(q, a<sub>i</sub>)).
+      Um portal ε é atravessado “de graça”, sem ler letra. Se ninguém sobra, a resposta é ∅ (confira sem marcar).</div>`,
+    learned: ['O fecho-ε é aplicado no início e depois de cada letra.',
+      'O conjunto vazio ∅ significa que todos os ramos morreram: a palavra será rejeitada.',
+      'Este autômato reconhece a·b⁺.'],
+  },
+  {
+    id: 'cacador', world: 2, icon: '🏹', title: 'Caçador de palavras', type: 'hunt',
+    short: 'Invente palavras que cumpram cada missão.',
+    rounds: [
+      { automaton: 'abplus', goal: 'Escreva uma palavra <b>ACEITA</b> com exatamente <b>4 letras</b>.', example: 'abbb',
+        check: (w, s) => w.length !== 4 ? `A palavra tem ${w.length} letra(s), não 4.` : !s.accepted ? 'Ela foi rejeitada: veja na tabela que S final não contém qF.' : null },
+      { automaton: 'abplus', goal: 'Escreva uma palavra <b>REJEITADA</b> em que ainda existam exploradores vivos no fim (S<sub>n</sub> ≠ ∅).', example: 'a',
+        check: (w, s) => s.accepted ? 'Ela foi aceita.' : !s.last.size ? 'Todos os exploradores morreram (S final = ∅). Queremos alguém vivo, mas fora do tesouro.' : null },
+      { automaton: 'abplus', goal: 'Escreva uma palavra em que <b>todos</b> os exploradores morrem (S<sub>n</sub> = ∅).', example: 'ba',
+        check: (w, s) => s.last.size ? `Ainda há exploradores em ${fmt(s.last)}.` : null },
+      { automaton: 'contains', goal: 'Escreva uma palavra <b>ACEITA</b> de <b>5 letras</b> que comece com <b>ab</b>.', example: 'abbab',
+        check: (w, s) => w.length !== 5 ? `A palavra tem ${w.length} letra(s), não 5.` : !w.startsWith('ab') ? 'Ela não começa com “ab”.' : !s.accepted ? 'Ela foi rejeitada: lembre que este mapa precisa de “aa” ou “bb” em algum lugar.' : null },
+      { automaton: 'hard', goal: 'Escreva uma palavra aceita que termine com explorador no <b>TESOURO II (qG)</b> mas <b>não</b> no TESOURO I (qF).', example: 'abb',
+        check: (w, s) => !s.last.has('qG') ? 'Nenhum explorador terminou em qG.' : s.last.has('qF') ? 'Também há explorador em qF; queremos só qG.' : null },
+    ],
+    brief: `<p>Agora o jogo inverte: <b>você</b> escreve a palavra e o labirinto mostra o que acontece. Cada tentativa
+      gera a tabela de conjuntos, use-a para entender o erro.</p>
+      <div class="concept">Rejeitada não quer dizer “todos morreram”: é possível terminar com exploradores vivos fora do tesouro.</div>`,
+    learned: ['Rejeição pode acontecer com S<sub>n</sub> ≠ ∅ (vivos, mas fora de F) ou com S<sub>n</sub> = ∅.',
+      'Projetar palavras exige pensar “de trás para frente” a partir do tesouro.'],
+    ach: 'hunter',
+  },
+  /* ---------------- MUNDO 3 ---------------- */
+  {
+    id: 'escrever', world: 3, icon: '✍️', title: 'Escreva a rota', type: 'write',
+    short: 'Rotas formais validadas contra δ, passo a passo.',
+    rounds: [
+      { automaton: 'ref', chain: 'ab', need: { endFinal: true },
+        goal: 'Escreva uma rota para a cadeia <b>ab</b> que termine no tesouro.' },
+      { automaton: 'ref', chain: 'ab', need: { endFinal: false },
+        goal: 'Escreva uma rota <b>válida</b> para <b>ab</b> que <b>não</b> termine no tesouro. Depois explique se a palavra é aceita.' },
+      { automaton: 'hard', chain: 'abb', need: { endFinal: true, useEps: true },
+        goal: 'Escreva uma rota para a cadeia <b>abb</b> que use <b>pelo menos um portal ε</b> e termine num tesouro.' },
+      { automaton: 'hard', chain: 'abab', need: {},
+        goal: 'Escreva <b>qualquer</b> rota válida que consuma <b>abab</b> inteira. Depois decida se o AFND aceita a palavra.' },
+    ],
+    brief: `<p>Escreva a rota no formato <code>estado -símbolo-> estado</code>, por exemplo <code>q0 -ε-> q3</code>.
+      Também valem <code>q0 a q1</code> ou <code>q0 —a→ q1</code>. Use <b>e</b> ou <b>ε</b> para portais.</p>
+      <div class="concept">O jogo confere cada passo contra δ e aponta o <b>primeiro passo inexistente</b>.
+      Depois mostra o conjunto completo de estados: a sua rota é só uma testemunha, não a decisão do autômato.</div>`,
+    learned: ['Uma rota é válida se cada passo existe em δ e ela consome a cadeia inteira.',
+      'Uma rota válida que termina em F prova que a palavra é aceita.',
+      'Uma rota que não termina em F não prova a rejeição: é preciso olhar todos os percursos (S<sub>n</sub>).'],
+  },
+  {
+    id: 'prever3', world: 3, icon: '⛓️', title: 'Portais em cadeia', type: 'predict', automaton: 'hard',
+    words: ['aba', 'bb', 'baa', 'abba'], short: '8 salas, ε em cadeia e dois tesouros.',
+    brief: `<p>Este mapa tem portais que levam a outros portais: q0 ⇒ q3 e q4 ⇒ q1. O fecho-ε precisa ser seguido
+      <b>até o fim</b>.</p>
+      <div class="concept">fecho-ε é transitivo: se p ⇒ q e q ⇒ r, então r também entra no conjunto.
+      Dois tesouros: basta chegar em qualquer um deles.</div>`,
+    learned: ['O fecho-ε é transitivo (segue portais em cadeia).',
+      'F pode ter vários estados; basta alcançar um deles.',
+      'Este autômato reconhece palavras que terminam em “aba”, “bba” ou “bb”.'],
+  },
+  {
+    id: 'arquiteto', world: 3, icon: '🛠️', title: 'O Arquiteto', type: 'repair',
+    short: 'Conserte portas para o mapa reconhecer a linguagem.',
+    rounds: [
+      { automaton: 'contains', hidden: [['qA', 'qF'], ['q0', 'qB']], accept: ['aa', 'bb', 'abba', 'baab'], reject: ['ab', 'ba', 'aba', 'bab'],
+        story: 'Este mapa deveria reconhecer palavras que <b>contêm “aa” ou “bb”</b>, mas duas portas perderam suas letras.' },
+      { automaton: 'ab', title: 'Termina em “ba”', language: 'palavras sobre {a, b} que terminam em "ba"',hidden: [['q0', 'q1', 'b'], ['q1', 'q2', 'a']], accept: ['ba', 'aba', 'bba', 'abba'], reject: ['ab', 'a', 'b', 'bab', 'baa'],
+        story: 'O dono do castelo quer um tesouro novo: o mapa deve aceitar palavras que <b>terminam em “ba”</b>.' },
+      { automaton: 'abplus', title: 'a·b⁺ (danificado)', hidden: [['q1', 'qF'], ['qF', 'qF']], accept: ['ab', 'abb', 'abbb'], reject: ['a', 'aba', 'abab', 'b'],
+        story: 'Um terremoto apagou duas portas. O mapa deve voltar a aceitar <b>um “a” seguido de um ou mais “b”</b>.' },
+    ],
+    brief: `<p>Agora você projeta! Clique nas portas <b>?</b> para escolher a letra (a, b ou ε). Depois clique em
+      <b>Testar mapa</b>: o jogo roda todas as palavras de teste.</p>
+      <div class="concept">Projetar um AFND é garantir que <b>toda</b> palavra da linguagem tenha um caminho até F e que
+      <b>nenhuma</b> outra tenha. Um ε no lugar errado pode abrir atalhos indesejados.</div>`,
+    learned: ['Cada porta muda a linguagem reconhecida.',
+      'Testar com palavras que devem ser aceitas e com palavras que devem ser rejeitadas revela atalhos indesejados.',
+      'Um ε mal colocado aceita palavras demais.'],
+    ach: 'architect',
+  },
+  /* ---------------- MUNDO 4 ---------------- */
+  {
+    id: 'cartografo', world: 4, icon: '🗺️', title: 'O Cartógrafo', type: 'subset',
+    short: 'Transforme o AFND num AFD, tabela por tabela.',
+    rounds: [{ automaton: 'ab' }, { automaton: 'abplus' }],
+    brief: `<p>Cada <b>conjunto</b> de salas ocupadas vira <b>um único estado</b> de um novo autômato determinístico (AFD).
+      Você vai preencher a tabela do AFD marcando no mapa o conjunto de cada célula.</p>
+      <div class="concept">δ<sub>D</sub>(S, x) = fecho-ε( ⋃<sub>q∈S</sub> δ(q, x) ). O estado inicial do AFD é fecho-ε({q0}).
+      Um estado do AFD é final se o conjunto contém algum estado de F. ∅ vira um estado “armadilha”.</div>`,
+    learned: ['Todo AFND tem um AFD equivalente (construção de subconjuntos).',
+      'Cada estado do AFD é um conjunto de estados do AFND, exatamente o conjunto de exploradores.',
+      'O AFD pode ter até 2<sup>|Q|</sup> estados, mas normalmente só alguns são alcançáveis.'],
+    ach: 'cartographer',
+  },
+];
+
+const ACHIEVEMENTS = {
+  tutorial: ['🎓', 'Primeiros passos', 'Concluiu o tutorial.'],
+  branch: ['🌿', 'Duplicador', 'Previu certo uma ramificação.'],
+  eps: ['🔮', 'Viajante do portal', 'Acertou um fecho-ε de primeira.'],
+  empty: ['🕳️', 'Sem medo do vazio', 'Previu corretamente o conjunto ∅.'],
+  deadroute: ['🌗', 'Ramo morto, palavra viva', 'Viu que a palavra é aceita mesmo com a sua rota fora do tesouro.'],
+  writer: ['✍️', 'Escriba das rotas', 'Escreveu uma rota formalmente válida.'],
+  hunter: ['🏹', 'Caçador', 'Concluiu o Caçador de palavras.'],
+  architect: ['🛠️', 'Arquiteto', 'Consertou todos os mapas.'],
+  cartographer: ['🗺️', 'Cartógrafo', 'Converteu AFNDs em AFDs.'],
+  perfect: ['💯', 'Perfeccionista', 'Terminou um nível com 3 estrelas.'],
+  master: ['👑', 'Mestre do Labirinto', 'Concluiu todos os níveis principais (Fácil, Médio e Difícil).'],
+};
+
+const GLOSSARY = [
+  ['Estado ativo', 'Estado que pode ser alcançado depois de consumir a parte já lida da palavra (uma sala com ♟).'],
+  ['Ramificação', 'Quando δ(q, x) tem mais de um destino: o explorador se duplica e todos os ramos continuam.'],
+  ['Transição ε', 'Muda de estado sem consumir símbolo da entrada (portal violeta).'],
+  ['Fecho-ε', 'Todos os estados alcançáveis a partir de um conjunto usando apenas transições ε, inclusive em cadeia.'],
+  ['Ramo interrompido', 'Um explorador sem porta para a letra lida morre. Os outros ramos não são afetados.'],
+  ['Palavra aceita', 'Entrada completa para a qual pelo menos um percurso termina em estado final: S<sub>n</sub> ∩ F ≠ ∅.'],
+  ['Palavra rejeitada', 'Nenhum percurso que consome toda a entrada termina em estado final.'],
+  ['Rota escrita', 'Sequência explícita de estados e transições proposta pelo estudante e validada contra δ.'],
+  ['AFD equivalente', 'Autômato determinístico cujos estados são conjuntos de estados do AFND e que aceita a mesma linguagem.'],
+];
+
+const STORAGE_KEY = 'labirinto-afnd-v4';
+
+/* =============================================================
+   3. UTILITÁRIOS
+   ============================================================= */
+const $ = id => document.getElementById(id);
+const SVG_NS = 'http://www.w3.org/2000/svg';
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const btn = (act, label, cls = '', extra = '') => `<button data-act="${act}" class="${cls}" ${extra}>${label}</button>`;
+const shuffle = arr => { const a = [...arr]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+
+function svgEl(tag, attrs, parent, text) {
+  const el = document.createElementNS(SVG_NS, tag);
+  for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
+  if (text != null) el.textContent = text;
+  if (parent) parent.appendChild(el);
+  return el;
+}
+
+const store = {
+  data: null,
+  load() {
+    if (this.data) return this.data;
+    try { this.data = JSON.parse(localStorage.getItem(STORAGE_KEY)) || {}; } catch { this.data = {}; }
+    this.data.done ||= {}; this.data.ach ||= {};
+    return this.data;
+  },
+  save() { try { localStorage.setItem(STORAGE_KEY, JSON.stringify(this.data)); } catch { /* sem persistência */ } },
+};
+
+function toast(html) {
+  const t = document.createElement('div');
+  t.className = 'toast'; t.innerHTML = html;
+  $('toasts').appendChild(t);
+  setTimeout(() => t.remove(), 4200);
+}
+
+function unlock(id) {
+  const d = store.load();
+  if (d.ach[id]) return;
+  d.ach[id] = true; store.save();
+  const [ic, name] = ACHIEVEMENTS[id];
+  toast(`${ic} Conquista: <b>${name}</b>`);
+}
+
+/* =============================================================
+   4. NÚCLEO DO AFND
+   ============================================================= */
+let A = null;   // autômato carregado (cópia com δ derivada)
+
+function buildTrans(aut) {
+  const t = {};
+  for (const id of Object.keys(aut.nodes)) t[id] = {};
+  for (const e of aut.edges) for (const s of e.letters) (t[e.from][s] ||= []).push(e.to);
+  return t;
+}
+const ordered = states => { const keys = Object.keys(A.nodes); return [...states].sort((a, b) => keys.indexOf(a) - keys.indexOf(b)); };
+const fmt = states => { const arr = ordered(states); return arr.length ? '{' + arr.join(', ') + '}' : '∅'; };
+const setKey = s => ordered(s).join(',');
+const sameSet = (a, b) => a.size === b.size && [...a].every(x => b.has(x));
+const hasEps = () => A.edges.some(e => e.letters.includes('ε') || e.hidden);
+const isAccepting = s => [...s].some(q => A.finals.includes(q));
+
+function epsilonClosure(seed) {
+  const set = new Set(seed), queue = [...seed], trail = [];
+  while (queue.length) {
+    const q = queue.shift();
+    for (const n of A.trans[q]['ε'] || []) {
+      trail.push([q, n, 'ε']);
+      if (!set.has(n)) { set.add(n); queue.push(n); }
+    }
+  }
+  return { set, trail };
+}
+function move(states, sym) {
+  const set = new Set(), trail = [];
+  for (const q of states) for (const n of A.trans[q][sym] || []) { set.add(n); trail.push([q, n, sym]); }
+  return { set, trail };
+}
+function step(states, sym) {
+  const m = move(states, sym), c = epsilonClosure(m.set);
+  return { set: c.set, trail: [...m.trail, ...c.trail] };
+}
+function simulate(word) {
+  const sets = [epsilonClosure([A.start]).set];
+  for (const ch of word) sets.push(step(sets[sets.length - 1], ch).set);
+  const last = sets[sets.length - 1];
+  return { sets, last, accepted: isAccepting(last) };
+}
+
+/** Explica, transição por transição, como se chega ao próximo conjunto. */
+function explain(S, sym) {
+  const lines = [];
+  if (sym == null) {
+    lines.push(`começa em ${A.start}`);
+    for (const [f, t] of epsilonClosure([A.start]).trail) lines.push(`${f} ⇒ ${t} (portal ε, sem gastar letra)`);
+  } else {
+    if (!S.size) lines.push('Nenhum explorador ativo: o conjunto continua ∅.');
+    for (const q of ordered(S)) {
+      const d = A.trans[q][sym] || [];
+      lines.push(`${q} —${sym}→ ${d.length ? fmt(d) : '∅ (caminho morre)'}`);
+    }
+    for (const [f, t] of epsilonClosure(move(S, sym).set).trail) lines.push(`${f} ⇒ ${t} (fecho-ε)`);
+  }
+  return '<ul class="why">' + lines.map(l => `<li>${l}</li>`).join('') + '</ul>';
+}
+
+/* =============================================================
+   5. MAPA (SVG) E DEFINIÇÃO FORMAL
+   ============================================================= */
+const view = {};
+function resetView() {
+  Object.assign(view, {
+    active: new Set(), marked: new Set(), missing: [], extra: [], hero: null, focus: new Set(),
+    trail: [], route: [], hint: [], marking: false,
+  });
+}
+resetView();
+
+function loadAutomaton(id, opts = {}) {
+  A = structuredClone(AUTOMATA[id]);
+  A.id = id;
+  if (opts.title) A.name = opts.title;
+  if (opts.language) A.language = opts.language;
+  for (const [from, to, answer] of opts.hidden || []) {
+    const e = A.edges.find(x => x.from === from && x.to === to);
+    e.hidden = true; e.answer = answer ? [answer] : e.letters; e.letters = [];
+  }
+  A.trans = buildTrans(A);
+  resetView();
+  buildMap();
+  buildFormal();
+}
+
+function buildMap() {
+  for (const id of ['corridors', 'glowing', 'doors', 'rooms']) $(id).replaceChildren();
+  for (const e of A.edges) {
+    const loop = e.from === e.to ? ' loop' : '';
+    svgEl('path', { d: e.d, class: 'hall-outer' + loop }, $('corridors'));
+    svgEl('path', { d: e.d, class: 'hall-inner' + loop }, $('corridors'));
+    svgEl('path', { d: e.d, class: 'hall-tile' }, $('corridors'));
+    e.glow = svgEl('path', { d: e.d, class: 'travel' }, $('glowing'));
+    e.door = svgEl('g', { class: 'door-g' }, $('doors'));
+    e.doorRect = svgEl('rect', { y: e.ly - 19, height: 38, rx: 8, class: 'door' }, e.door);
+    e.doorText = svgEl('text', { x: e.lx, y: e.ly + 1, class: 'door-text' }, e.door);
+    if (e.hidden) {
+      e.door.classList.add('pick');
+      e.door.setAttribute('tabindex', 0);
+      e.door.setAttribute('role', 'button');
+      e.door.addEventListener('click', () => act?.door?.(e));
+      e.door.addEventListener('keydown', ev => {
+        if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); ev.stopPropagation(); act?.door?.(e); }
+      });
+    }
+    updateDoor(e);
+  }
+  const w = A.roomW, h = A.roomH;
+  for (const [id, n] of Object.entries(A.nodes)) {
+    const fin = A.finals.includes(id), st = id === A.start;
+    const g = svgEl('g', {
+      class: 'room', 'data-room': id, tabindex: 0, role: 'button',
+      'aria-label': `Sala ${id}, ${n.name}${fin ? ', estado final' : ''}${st ? ', estado inicial' : ''}`,
+    }, $('rooms'));
+    if (fin) svgEl('rect', { x: n.x - w / 2 - 7, y: n.y - h / 2 - 7, width: w + 14, height: h + 14, rx: 17, class: 'room-ring' }, g);
+    svgEl('rect', { x: n.x - w / 2, y: n.y - h / 2, width: w, height: h, rx: 13, class: 'room-wall' }, g);
+    svgEl('rect', { x: n.x - w / 2 + 8, y: n.y - h / 2 + 8, width: w - 16, height: h - 16, rx: 8, class: 'room-floor' }, g);
+    svgEl('text', { x: n.x, y: n.y - h * 0.11, 'font-size': h > 100 ? 27 : 23, 'text-anchor': 'middle' }, g, n.icon);
+    svgEl('text', { x: n.x, y: n.y + h * 0.13, class: 'rname' }, g, id);
+    svgEl('text', { x: n.x, y: n.y + h * 0.3, class: 'rdesc' }, g, n.name);
+    if (st) {
+      const tag = svgEl('g', { class: 'start-tag' }, g);
+      svgEl('rect', { x: n.x - w / 2 - 4, y: n.y - h / 2 - 24, width: 60, height: 19, rx: 6 }, tag);
+      svgEl('text', { x: n.x - w / 2 + 26, y: n.y - h / 2 - 10, 'text-anchor': 'middle' }, tag, '▶ INÍCIO');
+    }
+    const corner = (cls, cx, cy, r, ch, fs) => {
+      const gg = svgEl('g', { class: cls }, g);
+      svgEl('circle', { cx, cy, r }, gg);
+      svgEl('text', { x: cx, y: cy + 5, 'text-anchor': 'middle', 'font-size': fs }, gg, ch);
+    };
+    corner('token', n.x + w / 2 - 18, n.y - h / 2 + 18, 14, '♟', 15);
+    corner('mark', n.x - w / 2 + 18, n.y - h / 2 + 18, 13, '🔦', 13);
+    corner('herot', n.x + w / 2 - 18, n.y + h / 2 - 18, 14, '🧭', 14);
+    g.addEventListener('click', () => act?.room?.(id));
+    g.addEventListener('keydown', ev => {
+      if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); ev.stopPropagation(); act?.room?.(id); }
+    });
+  }
+  $('mapTitle').textContent = `🏰 ${A.name}`;
+  $('svgTitle').textContent = A.name.toUpperCase();
+}
+
+function updateDoor(e) {
+  const label = e.letters.length ? e.letters.join(',') : '?';
+  const width = label.length > 1 ? 50 : 34;
+  e.doorRect.setAttribute('x', e.lx - width / 2);
+  e.doorRect.setAttribute('width', width);
+  e.doorRect.setAttribute('class', 'door' + (e.letters[0] === 'ε' ? ' eps' : '') + (e.hidden && !e.letters.length ? ' unknown' : ''));
+  e.door.classList.toggle('unk', !!e.hidden && !e.letters.length);
+  e.doorText.textContent = label;
+  if (e.hidden) e.door.setAttribute('aria-label', `Porta de ${e.from} para ${e.to}: ${e.letters.length ? 'letra ' + label : 'sem letra'}. Clique para trocar.`);
+}
+
+function buildFormal() {
+  const states = Object.keys(A.nodes);
+  const syms = hasEps() ? ['a', 'b', 'ε'] : ['a', 'b'];
+  $('formal').innerHTML = `M = (Q, Σ, δ, ${A.start}, F)<br>Q = {${states.join(', ')}}<br>Σ = {a, b}<br>F = {${A.finals.join(', ')}}<br>L(M) = ${A.hiddenLang ? '?' : esc(A.language)}`;
+  const head = '<tr><th>δ</th>' + syms.map(s => `<th>${s}</th>`).join('') + '</tr>';
+  const rows = states.map(q => {
+    const pre = (q === A.start ? '→' : '') + (A.finals.includes(q) ? '*' : '');
+    return `<tr><td class="l">${pre}${q}</td>` + syms.map(s => `<td>${fmt(A.trans[q][s] || [])}</td>`).join('') + '</tr>';
+  }).join('');
+  $('deltaTable').innerHTML = head + rows;
+}
+
+function drawView() {
+  $('maze').classList.toggle('marking', view.marking);
+  document.querySelectorAll('.room').forEach(g => {
+    const id = g.dataset.room;
+    g.classList.toggle('active', view.active.has(id));
+    g.classList.toggle('marked', view.marked.has(id));
+    g.classList.toggle('missing', view.missing.includes(id));
+    g.classList.toggle('extra', view.extra.includes(id));
+    g.classList.toggle('hero', view.hero === id);
+    g.classList.toggle('focus', view.focus.has(id));
+    if (view.marking) g.setAttribute('aria-pressed', String(view.marked.has(id))); else g.removeAttribute('aria-pressed');
+  });
+  const uses = (list, e) => list.some(([f, t, s]) => f === e.from && t === e.to && e.letters.includes(s));
+  for (const e of A.edges) {
+    const on = uses(view.trail, e), rt = uses(view.route, e), hint = uses(view.hint, e);
+    e.glow.classList.toggle('on', on || rt);
+    e.glow.classList.toggle('route', rt);
+    e.glow.classList.toggle('eps', on && !rt && e.letters[0] === 'ε');
+    e.glow.classList.toggle('hint', hint && !on && !rt);
+    e.door.classList.toggle('hint', hint);
+  }
+}
+
+function shake() {
+  const s = $('maze'); s.classList.remove('shake'); void s.getBoundingClientRect(); s.classList.add('shake');
+}
+
+/* =============================================================
+   6. PAINEL: fita, tarefa, status, tabela de conjuntos, HUD
+   ============================================================= */
+function setStatus(html, kind = '') { $('status').className = 'status' + (kind ? ' ' + kind : ''); $('status').innerHTML = html; }
+function setTask(html) { $('task').innerHTML = html; }
+function setControls(html) { $('controls').innerHTML = html; }
+
+function renderTape(word, idx = 0, now = -1, epsNow = false) {
+  $('tape').innerHTML = (epsNow ? '<span class="letter eps now">fecho-ε</span>' : '') +
+    (word.length ? [...word].map((c, i) => `<span class="letter ${i < idx ? 'done' : i === now ? 'now' : ''}">${c}</span>`).join('')
+      : '<span class="subtle">(vazia)</span>');
+}
+
+/** rows: [{label, sym, set}] */
+function renderTrace(rows) {
+  $('traceWrap').classList.toggle('hidden', !rows || !rows.length);
+  if (!rows || !rows.length) return;
+  $('trace').innerHTML = '<tr><th>passo</th><th>leu</th><th>S (estados ativos)</th></tr>' +
+    rows.map(r => `<tr><td>${r.label}</td><td>${r.sym}</td><td class="${isAccepting(r.set) ? 'fin' : ''}">${fmt(r.set)}${isAccepting(r.set) ? ' ★' : ''}</td></tr>`).join('');
+}
+function traceRows(word, sets, upto = sets.length - 1) {
+  const rows = [];
+  for (let i = 0; i <= upto; i++) rows.push({ label: `S${i}`, sym: i === 0 ? (hasEps() ? 'início + ε' : 'início') : word[i - 1], set: sets[i] });
+  return rows;
+}
+
+/* ---- pontuação formativa ---- */
+const run = { items: 0, hits: 0, score: 0, tries: 0, progress: '' };
+function itemCorrect() {
+  const first = run.tries === 0;
+  run.items++; if (first) run.hits++;
+  run.score += first ? 10 : 4; run.tries = 0;
+  renderHud();
+  return first;
+}
+function itemWrong() { run.tries++; renderHud(); }
+function itemMissed() { run.items++; run.tries = 0; renderHud(); }
+
+function renderHud() {
+  if (!level) return;
+  const w = WORLDS.find(x => x.n === level.world);
+  $('hud').innerHTML =
+    (w ? `<span class="chip">${w.emoji} Mundo ${w.n}</span>` : '<span class="chip">🎓 Laboratório</span>') +
+    (run.progress ? `<span class="chip">📜 ${run.progress}</span>` : '') +
+    (level.type !== 'lab' ? `<span class="chip">⭐ ${run.score}</span><span class="chip" title="Acertos de primeira">🎯 ${run.hits}/${run.items}</span>` : '');
+}
+
+/* ---- correção de marcações com pistas progressivas ---- */
+function judgeMarks(exp) {
+  const missing = ordered([...exp.set].filter(s => !view.marked.has(s)));
+  const extra = ordered([...view.marked].filter(s => !exp.set.has(s)));
+  if (!missing.length && !extra.length) { view.extra = []; view.missing = []; return true; }
+  itemWrong();
+  view.extra = extra; view.missing = [];
+  let msg = '❌ <b>Ainda não.</b> ';
+  if (extra.length) msg += `Há <b>${extra.length}</b> sala(s) marcada(s) a mais (em vermelho). `;
+  if (missing.length) msg += `Falta(m) <b>${missing.length}</b> sala(s). `;
+  if (run.tries >= 2) { view.hint = exp.trail; msg += '<br>💡 As portas que os exploradores atravessam estão piscando no mapa.'; }
+  else msg += '<br>Releia as portas que saem de cada sala ocupada' + (hasEps() ? ' e não esqueça dos portais ε.' : '.');
+  if (run.tries >= 2) msg += ' Se preferir, use <b>Mostrar resposta</b>.';
+  setStatus(msg, 'bad'); shake();
+  return false;
+}
+function revealMarks(exp, why) {
+  view.missing = ordered([...exp.set].filter(s => !view.marked.has(s)));
+  view.extra = ordered([...view.marked].filter(s => !exp.set.has(s)));
+  view.trail = exp.trail; view.hint = [];
+  itemMissed();
+  setStatus(`👁 O correto é <b>${fmt(exp.set)}</b>` +
+    (view.missing.length ? ` (laranja = faltou: ${view.missing.join(', ')})` : '') +
+    (view.extra.length ? ` (vermelho = sobrou: ${view.extra.join(', ')})` : '') + '. Por quê:' + why, 'bad');
+}
+
+/* ---- perguntas de justificativa da aceitação ---- */
+function justifyCorrect(accepted, routeFinal) {
+  return accepted ? (routeFinal ? ['acc-some', 'acc-mine'] : ['acc-some']) : ['rej-all'];
+}
+function justifyWhy(id, accepted, routeEnd, routeFinal, last) {
+  const finals = ordered([...last].filter(q => A.finals.includes(q)));
+  switch (id) {
+    case 'acc-mine': return routeEnd ? `Sua rota terminou em <b>${routeEnd}</b>, que <b>não</b> é estado final.` : 'Sua rota nem chegou ao fim da fita: ela morreu antes.';
+    case 'acc-some': return `Veja a tabela: S<sub>n</sub> = ${fmt(last)} não contém nenhum estado de F = {${A.finals.join(', ')}}.`;
+    case 'rej-mine': return accepted
+      ? `Uma rota sozinha não decide a rejeição. Outro percurso chegou em <b>${finals.join(', ')}</b>.`
+      : 'A palavra é mesmo rejeitada, mas não por causa da sua rota: uma rota só não basta para rejeitar. É preciso que <b>todos</b> os percursos falhem.';
+    case 'rej-all': return `Existe percurso que termina em F: S<sub>n</sub> = ${fmt(last)} contém <b>${finals.join(', ')}</b>.`;
+  }
+  return '';
+}
+function justifyOk(accepted, routeFinal, last) {
+  const finals = ordered([...last].filter(q => A.finals.includes(q)));
+  if (accepted && routeFinal) return `✅ Isso! Sua rota é uma <b>testemunha</b>: ela prova a aceitação. S<sub>n</sub> = ${fmt(last)}.`;
+  if (accepted) return `✅ Exatamente! Sua rota não chegou ao tesouro, mas outro ramo chegou em <b>${finals.join(', ')}</b>. Aceitação é <b>existencial</b>: basta um.`;
+  return `✅ Correto! S<sub>n</sub> = ${fmt(last)} não tem estado final: <b>nenhum</b> percurso chega a F, por isso a palavra é rejeitada.`;
+}
+function justifyHtml(chosenWrong) {
+  return '<div class="opts">' + RESPOSTA_ACEITA.map(o =>
+    `<button class="opt ${chosenWrong.includes(o.id) ? 'wrong' : ''}" data-act="just" data-id="${o.id}" ${chosenWrong.includes(o.id) ? 'disabled' : ''}>${o.text}</button>`).join('') + '</div>';
+}
+
+/* =============================================================
+   7. ATIVIDADES
+   Cada atividade tem start(), render(), action(nome, dados),
+   e opcionalmente room(id), door(edge), key(ev).
+   ============================================================= */
+let level = null, act = null, runToken = 0;
+
+/* ---------- 7.1 PREVISÃO ---------- */
+const Predict = {
+  start() { loadAutomaton(level.automaton); this.wi = 0; this.startWord(); },
+  startWord() {
+    this.word = level.words[this.wi]; this.idx = 0;
+    resetView();
+    const init = epsilonClosure([A.start]);
+    if (init.set.size > 1) { this.S = new Set([A.start]); this.phase = 'mark0'; this.rows = []; }
+    else { this.S = init.set; this.phase = 'mark'; this.rows = [{ label: 'S0', sym: 'início', set: this.S }]; }
+    run.progress = `Palavra ${this.wi + 1}/${level.words.length}`;
+    setStatus(`Nova palavra: <b>${this.word}</b>. Os exploradores começam em <b>${A.start}</b>.`);
+    this.render();
+  },
+  marking() { return ['mark0', 'mark'].includes(this.phase); },
+  expected() { return this.phase === 'mark0' ? epsilonClosure([A.start]) : step(this.S, this.word[this.idx]); },
+  room(id) {
+    if (!this.marking()) return;
+    view.marked.has(id) ? view.marked.delete(id) : view.marked.add(id);
+    view.extra = []; view.missing = [];
+    this.render();
+  },
+  key(ev) {
+    if (ev.key !== 'Enter') return;
+    if (this.marking()) this.check(); else if (this.phase === 'done') this.action('next');
+  },
+  action(a) {
+    if (a === 'check') return this.check();
+    if (a === 'clear') { view.marked.clear(); view.extra = []; this.render(); }
+    if (a === 'hint') {
+      view.hint = this.expected().trail; run.tries = Math.max(run.tries, 1);
+      setStatus('💡 As portas que os exploradores vão atravessar estão piscando no mapa. (Com dica, o acerto não conta como “de primeira”.)');
+      this.render();
+    }
+    if (a === 'reveal') { const e = this.expected(); revealMarks(e, this.why()); this.pending = e; this.phase = 'revealed'; this.render(); }
+    if (a === 'cont') { this.advance(this.pending); setStatus('Correção aplicada. Siga para o próximo passo.'); this.render(); }
+    if (a === 'acc' || a === 'rej') this.verdict(a === 'acc');
+    if (a === 'next') { this.wi++; this.wi >= level.words.length ? finishLevel() : this.startWord(); }
+  },
+  why() { return this.phase === 'mark0' ? explain(null) : explain(this.S, this.word[this.idx]); },
+  check() {
+    if (!this.marking()) return;
+    const e = this.expected();
+    if (!judgeMarks(e)) return this.render();
+    const first = itemCorrect();
+    const what = this.phase === 'mark0' ? 'fecho-ε inicial' : `letra “${this.word[this.idx]}”`;
+    if (first && e.trail.some(t => t[2] === 'ε')) unlock('eps');
+    if (!e.set.size) unlock('empty');
+    if (this.phase === 'mark' && [...this.S].some(q => (A.trans[q][this.word[this.idx]] || []).length > 1)) unlock('branch');
+    setStatus(`✅ <b>Correto!</b> Depois do ${what}: <b>${fmt(e.set)}</b>.${first ? ' +10' : ' +4'}`, 'ok');
+    this.advance(e);
+    this.render();
+  },
+  advance(e) {
+    this.S = e.set; view.trail = e.trail; view.marked = new Set(); view.missing = []; view.extra = []; view.hint = [];
+    if (this.phase === 'mark0') { this.phase = 'mark'; this.rows.push({ label: 'S0', sym: 'início + ε', set: this.S }); }
+    else {
+      this.idx++; this.rows.push({ label: `S${this.idx}`, sym: this.word[this.idx - 1], set: this.S });
+      this.phase = this.idx >= this.word.length ? 'verdict' : 'mark';
+    }
+  },
+  verdict(says) {
+    if (this.phase !== 'verdict') return;
+    const acc = isAccepting(this.S);
+    const fin = ordered([...this.S].filter(q => A.finals.includes(q)));
+    const reason = acc ? `S<sub>n</sub> = ${fmt(this.S)} contém o estado final ${fin.join(', ')}` : `S<sub>n</sub> = ${fmt(this.S)} não contém nenhum estado de F = {${A.finals.join(', ')}}`;
+    if (says === acc) { itemCorrect(); setStatus(`${acc ? '🏆' : '💀'} <b>Isso mesmo!</b> “${this.word}” é <b>${acc ? 'ACEITA' : 'REJEITADA'}</b>: ${reason}.`, 'ok'); }
+    else { itemMissed(); setStatus(`❌ <b>Não.</b> “${this.word}” é <b>${acc ? 'ACEITA' : 'REJEITADA'}</b>: ${reason}.`, 'bad'); shake(); }
+    this.phase = 'done'; this.render();
+  },
+  render() {
+    view.active = this.S; view.marking = this.marking();
+    const sym = this.word[this.idx];
+    renderTape(this.word, this.idx, this.phase === 'mark' || this.phase === 'revealed' && this.idx < this.word.length && this.rows.length ? this.idx : -1, this.phase === 'mark0' || (this.phase === 'revealed' && !this.rows.length));
+    const tasks = {
+      mark0: 'Antes da 1ª letra: marque <b>todas</b> as salas onde já há exploradores, incluindo as alcançadas por <b class="v">portais ε</b>.',
+      mark: `Leia a letra <b>${sym}</b>: marque as salas onde haverá exploradores depois das portas “${sym}”` + (hasEps() ? ' <b>e dos portais ε seguintes</b>' : '') + '. Ninguém sobrevive? Confira sem marcar nada (∅).',
+      revealed: 'Veja a correção: <b style="color:var(--orange)">laranja</b> = faltou, <b style="color:var(--red)">vermelho</b> = sobrou.',
+      verdict: `A fita acabou com exploradores em <b>${fmt(this.S)}</b>. A palavra “${this.word}” é aceita ou rejeitada?`,
+      done: this.wi + 1 < level.words.length ? 'Pronto para a próxima palavra?' : 'Última palavra concluída!',
+    };
+    setTask(tasks[this.phase]);
+    let h = '';
+    if (this.marking()) {
+      h += btn('check', '✔ Conferir previsão', 'green wide') + btn('clear', 'Limpar', 'secondary') + btn('hint', '💡 Dica', 'secondary');
+      if (run.tries >= 2) h += btn('reveal', '👁 Mostrar resposta', 'secondary wide');
+    }
+    if (this.phase === 'revealed') h += btn('cont', 'Entendi, continuar →', 'wide');
+    if (this.phase === 'verdict') h += btn('acc', '🏆 Aceita', 'green') + btn('rej', '💀 Rejeitada', 'danger');
+    if (this.phase === 'done') h += btn('next', this.wi + 1 < level.words.length ? 'Próxima palavra →' : 'Concluir nível 🏁', 'wide');
+    h += btn('restart', '↺ Reiniciar nível', 'secondary wide');
+    setControls(`<div class="btns">${h}</div>`);
+    renderTrace(this.rows);
+    drawView();
+  },
+};
+
+/* ---------- 7.2 TRIBUNAL (classificar) ---------- */
+const Classify = {
+  start() { loadAutomaton(level.automaton); this.wi = 0; this.startWord(); },
+  startWord() {
+    this.word = level.words[this.wi]; resetView();
+    this.sim = simulate(this.word); this.shown = 0; this.phase = 'decide';
+    run.progress = `Palavra ${this.wi + 1}/${level.words.length}`;
+    setStatus(`⚖️ Réu: <b>${this.word}</b>. Simule mentalmente e dê o veredito.`);
+    this.render();
+  },
+  key(ev) { if (ev.key === 'Enter' && this.phase === 'done') this.action('next'); },
+  async action(a) {
+    if ((a === 'acc' || a === 'rej') && this.phase === 'decide') {
+      this.guess = a === 'acc'; this.phase = 'running'; this.render();
+      const token = runToken;
+      for (let i = 1; i <= this.word.length; i++) {
+        await sleep(REDUCED ? 120 : 750);
+        if (token !== runToken) return;
+        this.shown = i; view.trail = step(this.sim.sets[i - 1], this.word[i - 1]).trail; this.render();
+      }
+      await sleep(REDUCED ? 60 : 350);
+      if (token !== runToken) return;
+      const acc = this.sim.accepted;
+      const fin = ordered([...this.sim.last].filter(q => A.finals.includes(q)));
+      const reason = acc ? `há explorador em ${fin.join(', ')}` : this.sim.last.size ? `os exploradores terminaram em ${fmt(this.sim.last)}, fora do tesouro` : 'todos os exploradores morreram (∅)';
+      if (this.guess === acc) { itemCorrect(); setStatus(`✅ Veredito certo! “${this.word}” é <b>${acc ? 'ACEITA' : 'REJEITADA'}</b>: ${reason}.`, 'ok'); }
+      else { itemMissed(); setStatus(`❌ O tribunal discorda: “${this.word}” é <b>${acc ? 'ACEITA' : 'REJEITADA'}</b>: ${reason}. Siga a tabela abaixo para ver onde a sua simulação divergiu.`, 'bad'); shake(); }
+      this.phase = 'done'; this.render();
+    }
+    if (a === 'next') { this.wi++; this.wi >= level.words.length ? finishLevel() : this.startWord(); }
+  },
+  render() {
+    view.active = this.sim.sets[this.shown];
+    renderTape(this.word, this.shown, this.phase === 'running' ? this.shown : -1);
+    setTask(this.phase === 'decide' ? `A palavra <b>${this.word}</b> é aceita por este AFND?`
+      : this.phase === 'running' ? 'Simulando… observe os exploradores.' : 'Veredito registrado.');
+    let h = '';
+    if (this.phase === 'decide') h += btn('acc', '🏆 Aceita', 'green') + btn('rej', '💀 Rejeitada', 'danger');
+    if (this.phase === 'done') h += btn('next', this.wi + 1 < level.words.length ? 'Próximo réu →' : 'Concluir nível 🏁', 'wide');
+    h += btn('restart', '↺ Reiniciar nível', 'secondary wide');
+    setControls(`<div class="btns">${h}</div>`);
+    renderTrace(this.phase === 'decide' ? [] : traceRows(this.word, this.sim.sets, this.shown));
+    drawView();
+  },
+};
+
+/* ---------- 7.3 ESCOLHA SUA ROTA ---------- */
+const Route = {
+  start() { this.ri = 0; this.prevPath = null; this.askedMisc = false; this.startRound(); },
+  startRound() {
+    const r = this.r = level.rounds[this.ri];
+    loadAutomaton(r.automaton);
+    this.word = r.word; this.pos = 0; this.hero = A.start; this.path = []; this.phase = 'route'; this.wrong = [];
+    this.sim = simulate(this.word);
+    run.progress = `Rodada ${this.ri + 1}/${level.rounds.length}`;
+    setStatus(r.intro);
+    this.render();
+  },
+  options() {
+    const o = [], sym = this.word[this.pos];
+    if (this.pos < this.word.length) for (const q of A.trans[this.hero][sym] || []) o.push({ sym, to: q });
+    for (const q of A.trans[this.hero]['ε'] || []) o.push({ sym: 'ε', to: q });
+    return o;
+  },
+  room(id) {
+    if (this.phase !== 'route') return;
+    const m = this.options().map((o, i) => [o, i]).filter(([o]) => o.to === id);
+    if (m.length === 1) this.choose(m[0][1]);
+    else if (m.length > 1) setStatus('Há mais de uma porta para essa sala: use os botões do painel.');
+    else setStatus(`Não existe porta de <b>${this.hero}</b> para <b>${id}</b> agora. As portas possíveis estão piscando.`, 'bad');
+  },
+  choose(i) {
+    const o = this.options()[i]; if (!o) return;
+    const from = this.hero;
+    const branched = o.sym !== 'ε' && (A.trans[from][o.sym] || []).length > 1;
+    this.path.push([from, o.to, o.sym]); this.hero = o.to;
+    if (o.sym !== 'ε') this.pos++;
+    if (branched && !this.askedMisc) {
+      this.askedMisc = true; this.phase = 'misc'; this.miscWrong = [];
+      this.miscOther = A.trans[from][o.sym].filter(q => q !== o.to);
+      setStatus(`Você seguiu para <b>${o.to}</b>. Mas a porta “${o.sym}” de ${from} também levava a <b>${this.miscOther.join(', ')}</b>…`);
+    } else this.afterMove(o);
+    this.render();
+  },
+  afterMove(o) {
+    if (this.pos < this.word.length && !this.options().length) {
+      this.phase = 'dead';
+      setStatus(`💥 Sua rota morreu em <b>${this.hero}</b>: não há porta “${this.word[this.pos]}” nem portal ε. <b>Isso não significa que a palavra foi rejeitada</b>: os outros exploradores ♟ seguem sozinhos.`, 'bad');
+    } else {
+      this.phase = 'route';
+      if (o) setStatus(o.sym === 'ε' ? `🔮 Você atravessou o portal ε até <b>${o.to}</b> sem gastar letra.` : `🚪 Você leu “${o.sym}” e entrou em <b>${o.to}</b>.`);
+    }
+  },
+  action(a, d) {
+    if (a === 'go') this.choose(+d.i);
+    if (a === 'misc') {
+      const i = +d.i;
+      if (i === 0) {
+        itemCorrect();
+        setStatus(`✅ Isso! O explorador em <b>${this.miscOther.join(', ')}</b> continua lá (veja o ♟). Destacar uma rota é só uma forma de <b>observar</b> um ramo: o AFND acompanha todos.`, 'ok');
+        this.afterMove(null); this.render();
+      } else {
+        itemWrong(); this.miscWrong.push(i);
+        setStatus(i === 1 ? '❌ Olhe o mapa: ainda há um ♟ na outra sala. Escolher uma rota não apaga os outros ramos.' : '❌ Ninguém volta para a entrada: cada explorador segue pelas portas da letra lida.', 'bad');
+        this.render();
+      }
+    }
+    if (a === 'end') {
+      if (this.r.requireDifferent && this.prevPath && JSON.stringify(this.prevPath) === JSON.stringify(this.path)) {
+        const keepTries = run.tries; this.startRound(); run.tries = keepTries;
+        setStatus('↩️ Esse foi exatamente o mesmo caminho da rodada anterior. Tente outra porta!', 'bad');
+        return;
+      }
+      this.phase = 'judge'; this.render();
+      setStatus(`A fita acabou. Sua rota terminou em <b>${this.hero}</b>${A.finals.includes(this.hero) ? ' (estado final)' : ''}. Agora justifique: a palavra é aceita?`);
+    }
+    if (a === 'skip') { this.phase = 'judge'; this.render(); setStatus('Veja na tabela o que aconteceu com todos os ramos e justifique a decisão.'); }
+    if (a === 'just') {
+      const acc = this.sim.accepted, dead = this.pos < this.word.length;
+      const routeFinal = !dead && A.finals.includes(this.hero);
+      if (justifyCorrect(acc, routeFinal).includes(d.id)) {
+        const first = itemCorrect();
+        if (first && acc && !routeFinal) unlock('deadroute');
+        setStatus(justifyOk(acc, routeFinal, this.sim.last), 'ok');
+        this.phase = 'done';
+      } else {
+        itemWrong(); this.wrong.push(d.id);
+        setStatus('❌ ' + justifyWhy(d.id, acc, dead ? null : this.hero, routeFinal, this.sim.last), 'bad');
+      }
+      this.render();
+    }
+    if (a === 'next') {
+      this.prevPath = this.path; this.ri++;
+      this.ri >= level.rounds.length ? finishLevel() : this.startRound();
+    }
+  },
+  render() {
+    const end = ['judge', 'done'].includes(this.phase);
+    const shownPos = end ? this.word.length : this.pos;
+    view.active = this.sim.sets[shownPos];
+    view.hero = this.hero;
+    view.route = this.path;
+    const opts = this.phase === 'route' ? this.options() : [];
+    view.hint = opts.map(o => [this.hero, o.to, o.sym]);
+    view.extra = this.phase === 'dead' || (end && this.pos < this.word.length) ? [this.hero] : [];
+    view.marking = this.phase === 'route';
+    renderTape(this.word, shownPos, this.phase === 'route' && this.pos < this.word.length ? this.pos : -1);
+    let task = '', h = '';
+    if (this.phase === 'route') {
+      task = `Sua rota 🧭 está em <b>${this.hero}</b>. ${this.pos < this.word.length ? `Próxima letra: <b>${this.word[this.pos]}</b>.` : 'A fita acabou.'} Escolha uma porta (botões ou clique na sala). Os ♟ são <b>todos</b> os exploradores.`;
+      h += '<div class="opts">' + opts.map((o, i) => btn('go', o.sym === 'ε' ? `🔮 Portal ε → ${o.to} (não gasta letra)` : `🚪 Ler “${o.sym}” → ${o.to}`, 'opt', `data-i="${i}"`)).join('');
+      if (this.pos >= this.word.length) h += btn('end', '🏁 Encerrar a rota aqui', 'green');
+      h += '</div>';
+    }
+    if (this.phase === 'misc') {
+      task = `O que aconteceu com o explorador que foi para <b>${this.miscOther.join(', ')}</b>?`;
+      const ops = ['Continua no labirinto: o AFND acompanha todos os ramos ao mesmo tempo.', 'Sumiu: ao escolher a minha rota, os outros caminhos deixam de existir.', 'Voltou para a entrada e espera a próxima letra.'];
+      h += '<div class="opts">' + ops.map((t, i) => btn('misc', t, 'opt' + (this.miscWrong.includes(i) ? ' wrong' : ''), `data-i="${i}" ${this.miscWrong.includes(i) ? 'disabled' : ''}`)).join('') + '</div>';
+    }
+    if (this.phase === 'dead') { task = 'Sua rota acabou antes da fita. E os outros exploradores?'; h += btn('skip', 'Ver o fim da fita para todos os ramos →', 'wide'); }
+    if (this.phase === 'judge') { task = `Palavra <b>${this.word}</b>. Qual é a decisão do AFND e por quê?`; h += justifyHtml(this.wrong); }
+    if (this.phase === 'done') { task = 'Rodada concluída.'; h += btn('next', this.ri + 1 < level.rounds.length ? 'Próxima rodada →' : 'Concluir nível 🏁', 'wide'); }
+    setTask(task);
+    setControls(`<div class="btns"><div class="wide">${h}</div>${btn('restart', '↺ Reiniciar nível', 'secondary wide')}</div>`);
+    renderTrace(traceRows(this.word, this.sim.sets, shownPos));
+    drawView();
+  },
+};
+
+/* ---------- 7.4 CAÇADOR DE PALAVRAS ---------- */
+const Hunt = {
+  start() { this.ri = 0; this.startRound(); },
+  startRound() {
+    this.r = level.rounds[this.ri]; loadAutomaton(this.r.automaton);
+    this.word = ''; this.sim = null; this.phase = 'try';
+    run.progress = `Missão ${this.ri + 1}/${level.rounds.length}`;
+    setStatus('Digite uma palavra com as letras a e b e clique em <b>Testar</b>.');
+    this.render();
+    $('hWord')?.focus();
+  },
+  action(a) {
+    if (a === 'test' || (a === 'enter' && this.phase === 'try')) {
+      const w = ($('hWord').value || '').trim().toLowerCase();
+      if (!/^[ab]{1,15}$/.test(w)) { setStatus('Use de 1 a 15 letras, somente <b>a</b> e <b>b</b>.', 'bad'); return; }
+      this.word = w; this.sim = simulate(w);
+      const err = this.r.check(w, this.sim);
+      if (err) { itemWrong(); setStatus(`❌ “${w}” não cumpre a missão. ${err}` + (run.tries >= 2 ? '<br>Se quiser, peça um exemplo.' : ''), 'bad'); shake(); }
+      else { itemCorrect(); setStatus(`✅ Missão cumprida com “${w}”! ${this.sim.accepted ? 'Palavra aceita' : 'Palavra rejeitada'}, S<sub>n</sub> = ${fmt(this.sim.last)}.`, 'ok'); this.phase = 'done'; }
+      this.render();
+    }
+    if (a === 'example') {
+      itemMissed(); this.word = this.r.example; this.sim = simulate(this.word);
+      setStatus(`👁 Um exemplo que funciona: <b>${this.word}</b>. Siga a tabela para ver por quê. (Existem outras respostas!)`);
+      this.phase = 'done'; this.render();
+    }
+    if (a === 'next') { this.ri++; this.ri >= level.rounds.length ? finishLevel() : this.startRound(); }
+  },
+  key(ev) { if (ev.key === 'Enter' && this.phase === 'done') this.action('next'); },
+  render() {
+    view.active = this.sim ? this.sim.last : epsilonClosure([A.start]).set;
+    renderTape(this.word, this.word.length);
+    setTask(`🎯 ${this.r.goal}`);
+    let h = '';
+    if (this.phase === 'try') {
+      h += `<div class="wide"><label for="hWord">Sua palavra</label><input id="hWord" class="mono" maxlength="15" autocomplete="off" spellcheck="false" placeholder="ex.: abba" value="${esc(this.word)}"></div>`;
+      h += btn('test', '🏹 Testar', 'green' + (run.tries >= 2 ? '' : ' wide'));
+      if (run.tries >= 2) h += btn('example', '👁 Ver um exemplo', 'secondary');
+    } else h += btn('next', this.ri + 1 < level.rounds.length ? 'Próxima missão →' : 'Concluir nível 🏁', 'wide');
+    h += btn('restart', '↺ Reiniciar nível', 'secondary wide');
+    setControls(`<div class="btns">${h}</div>`);
+    renderTrace(this.sim ? traceRows(this.word, this.sim.sets) : []);
+    drawView();
+  },
+};
+
+/* ---------- 7.5 ESCREVER CADEIA E ROTA ---------- */
+const SYMBOLS = { a: 'a', b: 'b', 'ε': 'ε', e: 'ε', eps: 'ε', epsilon: 'ε', 'λ': 'ε', '&': 'ε' };
+
+/** Valida uma rota escrita contra δ e a cadeia. Retorna o primeiro erro. */
+function validateRoute(text, chain) {
+  const tokens = text.replace(/[—–\-→>\[\](),;:|]/g, ' ').trim().split(/\s+/).filter(Boolean);
+  const stateOf = t => Object.keys(A.nodes).find(k => k.toLowerCase() === t.toLowerCase());
+  const steps = [];
+  if (!tokens.length) return { ok: false, steps, error: 'A rota está vazia.' };
+  const first = stateOf(tokens[0]);
+  if (!first) return { ok: false, steps, error: `“${esc(tokens[0])}” não é um estado deste autômato.` };
+  if (first !== A.start) return { ok: false, steps, error: `Toda rota começa no estado inicial <b>${A.start}</b>, não em ${first}.` };
+  let cur = first, pos = 0;
+  for (let i = 1; i < tokens.length; i += 2) {
+    const k = (i + 1) / 2;
+    const sym = SYMBOLS[tokens[i].toLowerCase()];
+    if (!sym) return { ok: false, steps, last: cur, error: `Passo ${k}: “${esc(tokens[i])}” deveria ser um símbolo (a, b ou ε).` };
+    if (tokens[i + 1] == null) return { ok: false, steps, last: cur, error: `Passo ${k}: a rota termina no símbolo “${sym}” sem dizer o estado de destino.` };
+    const to = stateOf(tokens[i + 1]);
+    if (!to) return { ok: false, steps, last: cur, error: `Passo ${k}: “${esc(tokens[i + 1])}” não é um estado deste autômato.` };
+    const dest = A.trans[cur][sym] || [];
+    if (!dest.includes(to)) return { ok: false, steps, last: cur, bad: to, error: `Passo ${k}: não existe a transição <b>${cur} —${sym}→ ${to}</b>. Pela tabela, δ(${cur}, ${sym}) = ${fmt(dest)}.` };
+    if (sym !== 'ε') {
+      if (pos >= chain.length) return { ok: false, steps, last: cur, error: `Passo ${k}: a rota lê “${sym}”, mas a cadeia “${chain}” já acabou.` };
+      if (chain[pos] !== sym) return { ok: false, steps, last: cur, error: `Passo ${k}: a rota lê “${sym}”, mas a próxima letra da cadeia é “${chain[pos]}”.` };
+      pos++;
+    }
+    steps.push([cur, to, sym]); cur = to;
+  }
+  if (pos < chain.length) return { ok: false, steps, last: cur, error: `A rota parou em ${cur} depois de ler “${chain.slice(0, pos) || 'nada'}”; ainda falta ler “${chain.slice(pos)}”. Uma rota precisa consumir a cadeia inteira.` };
+  return { ok: true, steps, end: cur };
+}
+
+const Write = {
+  start() { this.ri = 0; this.startRound(); },
+  startRound() {
+    this.r = level.rounds[this.ri]; loadAutomaton(this.r.automaton);
+    this.chain = this.r.chain || ''; this.text = ''; this.phase = 'write'; this.wrong = []; this.res = null; this.sim = null;
+    run.progress = `Desafio ${this.ri + 1}/${level.rounds.length}`;
+    setStatus('Formato: <code>q0 -a-> q1</code> (use <b>e</b> ou <b>ε</b> para portais). Os botões abaixo ajudam a montar a rota.');
+    this.render();
+  },
+  sync() { if ($('wChain')) this.chain = $('wChain').value.trim().toLowerCase(); if ($('wRoute')) this.text = $('wRoute').value; },
+  action(a, d) {
+    if (this.phase === 'write') this.sync();
+    if (a === 'tok') {
+      const inp = $('wRoute'); const t = d.t;
+      let v = inp.value.replace(/\s+$/, '');
+      if (['a', 'b', 'ε'].includes(t)) v += ` -${t}->`; else v += (v ? ' ' : '') + t;
+      inp.value = v; inp.focus(); return;
+    }
+    if (a === 'back') { const inp = $('wRoute'); inp.value = inp.value.replace(/\s*(-\S+->|\S+)\s*$/, ''); inp.focus(); return; }
+    if (a === 'wipe') { $('wRoute').value = ''; $('wRoute').focus(); return; }
+    if (a === 'validate' || (a === 'enter' && this.phase === 'write')) return this.validate();
+    if (a === 'just') {
+      const acc = this.sim.accepted, routeFinal = A.finals.includes(this.res.end);
+      if (justifyCorrect(acc, routeFinal).includes(d.id)) {
+        itemCorrect(); setStatus(justifyOk(acc, routeFinal, this.sim.last), 'ok'); this.phase = 'done';
+      } else { itemWrong(); this.wrong.push(d.id); setStatus('❌ ' + justifyWhy(d.id, acc, this.res.end, routeFinal, this.sim.last), 'bad'); }
+      this.render();
+    }
+    if (a === 'next') { this.ri++; this.ri >= level.rounds.length ? finishLevel() : this.startRound(); }
+  },
+  validate() {
+    const r = this.r;
+    if (!/^[ab]*$/.test(this.chain)) { setStatus('A cadeia só pode ter as letras a e b.', 'bad'); return; }
+    if (r.minLen && this.chain.length < r.minLen) { setStatus(`A cadeia precisa ter pelo menos ${r.minLen} letras.`, 'bad'); return; }
+    const res = validateRoute(this.text, this.chain);
+    view.route = res.steps; view.hero = res.ok ? res.end : res.last || null; view.extra = res.bad ? [res.bad] : [];
+    if (!res.ok) {
+      itemWrong(); shake();
+      setStatus(`❌ Rota inválida. ${res.error}` + (res.steps.length ? `<br>Os ${res.steps.length} primeiro(s) passo(s) estão corretos (em azul no mapa).` : ''), 'bad');
+      this.render(); return;
+    }
+    const usesEps = res.steps.some(s => s[2] === 'ε'), endFinal = A.finals.includes(res.end);
+    let goalErr = null;
+    if (r.need.endFinal === true && !endFinal) goalErr = `Ela termina em ${res.end}, que não é estado final; o desafio pede uma rota até um tesouro.`;
+    if (r.need.endFinal === false && endFinal) goalErr = `Ela termina em ${res.end}, que é estado final; o desafio pede uma rota que termine fora do tesouro.`;
+    if (r.need.useEps && !usesEps) goalErr = 'Ela não usa nenhum portal ε; o desafio pede pelo menos um.';
+    if (goalErr) { itemWrong(); setStatus(`⚠️ A rota é <b>válida</b>, mas não cumpre o desafio. ${goalErr}`, 'bad'); this.render(); return; }
+    itemCorrect(); unlock('writer');
+    this.res = res; this.sim = simulate(this.chain); this.phase = 'judge';
+    setStatus(`✅ Rota válida! ${res.steps.map(s => `${s[0]} —${s[2]}→ ${s[1]}`).join(', ')}. A tabela mostra <b>todos</b> os ramos do AFND para “${this.chain}”. Agora decida: a palavra é aceita?`, 'ok');
+    this.render();
+  },
+  render() {
+    const judging = this.phase !== 'write';
+    view.active = judging && this.sim ? this.sim.last : new Set();
+    renderTape(this.chain, judging ? this.chain.length : 0);
+    setTask(`✍️ ${this.r.goal}`);
+    let h = '';
+    if (this.phase === 'write') {
+      const states = Object.keys(A.nodes);
+      h += `<div class="wide"><label for="wChain">Cadeia</label><input id="wChain" class="mono" maxlength="12" autocomplete="off" spellcheck="false" ${this.r.chain ? 'readonly' : 'placeholder="ex.: abba"'} value="${esc(this.chain)}">
+        <label for="wRoute">Sua rota</label><input id="wRoute" class="mono" autocomplete="off" spellcheck="false" placeholder="estado -símbolo-> estado …" value="${esc(this.text)}">
+        <div class="toks" aria-label="Montar rota">${states.map(s => btn('tok', s, '', `data-t="${s}"`)).join('')}
+          ${btn('tok', '-a->', 'sym', 'data-t="a"')}${btn('tok', '-b->', 'sym', 'data-t="b"')}${btn('tok', '-ε->', 'eps', 'data-t="ε"')}
+          ${btn('back', '⌫', '', 'aria-label="Apagar último"')}${btn('wipe', 'limpar')}</div></div>`;
+      h += btn('validate', '✔ Validar rota', 'green wide');
+    }
+    if (this.phase === 'judge') h += `<div class="wide">${justifyHtml(this.wrong)}</div>`;
+    if (this.phase === 'done') h += btn('next', this.ri + 1 < level.rounds.length ? 'Próximo desafio →' : 'Concluir nível 🏁', 'wide');
+    h += btn('restart', '↺ Reiniciar nível', 'secondary wide');
+    setControls(`<div class="btns">${h}</div>`);
+    renderTrace(judging && this.sim ? traceRows(this.chain, this.sim.sets) : []);
+    drawView();
+  },
+};
+
+/* ---------- 7.6 O ARQUITETO (consertar portas) ---------- */
+const DOOR_CYCLE = [[], ['a'], ['b'], ['ε']];
+const Repair = {
+  start() { this.ri = 0; this.startRound(); },
+  startRound() {
+    this.r = level.rounds[this.ri];
+    loadAutomaton(this.r.automaton, { hidden: this.r.hidden, title: this.r.title, language: this.r.language });
+    this.phase = 'build'; this.results = null; this.selected = null;
+    run.progress = `Mapa ${this.ri + 1}/${level.rounds.length}`;
+    setStatus(`🛠️ ${this.r.story}`);
+    this.render();
+  },
+  door(e) {
+    if (this.phase !== 'build') return;
+    const i = DOOR_CYCLE.findIndex(c => c.join() === e.letters.join());
+    e.letters = [...DOOR_CYCLE[(i + 1) % DOOR_CYCLE.length]];
+    A.trans = buildTrans(A); updateDoor(e); buildFormal();
+    this.results = null; this.render();
+  },
+  action(a, d) {
+    if (a === 'test') {
+      const blank = A.edges.filter(e => e.hidden && !e.letters.length);
+      if (blank.length) { setStatus(`Ainda há ${blank.length} porta(s) com <b>?</b>. Clique nelas para escolher a, b ou ε.`, 'bad'); return; }
+      this.results = [...this.r.accept.map(w => [w, true]), ...this.r.reject.map(w => [w, false])].map(([w, want]) => ({ w, want, got: simulate(w).accepted }));
+      const bad = this.results.filter(x => x.want !== x.got);
+      if (!bad.length) {
+        itemCorrect(); this.phase = 'done';
+        setStatus(`✅ Mapa consertado! Todas as ${this.results.length} palavras de teste se comportam como esperado. Portas: ${A.edges.filter(e => e.hidden).map(e => `${e.from}→${e.to} = ${e.letters[0]}`).join(', ')}.`, 'ok');
+      } else {
+        itemWrong(); shake();
+        const ex = bad[0];
+        setStatus(`❌ ${bad.length} palavra(s) com comportamento errado. Exemplo: “${ex.w}” deveria ser <b>${ex.want ? 'aceita' : 'rejeitada'}</b>, mas foi ${ex.got ? 'aceita' : 'rejeitada'}. Clique numa linha da tabela para ver a simulação.` + (run.tries >= 2 ? ' Se quiser, peça a solução.' : ''), 'bad');
+      }
+      this.render();
+    }
+    if (a === 'show') { this.selected = d.w; this.render(); }
+    if (a === 'solve') {
+      itemMissed();
+      for (const e of A.edges) if (e.hidden) { e.letters = [...e.answer]; updateDoor(e); }
+      A.trans = buildTrans(A); buildFormal();
+      this.phase = 'done'; this.results = null;
+      setStatus(`👁 Solução: ${A.edges.filter(e => e.hidden).map(e => `${e.from}→${e.to} = <b>${e.letters[0]}</b>`).join(', ')}. Teste mentalmente as palavras para entender por que as outras letras falham.`);
+      this.render();
+    }
+    if (a === 'next') { this.ri++; this.ri >= level.rounds.length ? finishLevel() : this.startRound(); }
+  },
+  render() {
+    let sim = null;
+    if (this.selected && this.results) sim = simulate(this.selected);
+    view.active = sim ? sim.last : new Set();
+    view.marking = false;
+    renderTape(this.selected && this.results ? this.selected : '', this.selected ? this.selected.length : 0);
+    setTask(this.phase === 'build'
+      ? 'Clique nas portas <b>?</b> do mapa para escolher a letra. Precisam ser <b>aceitas</b>: ' + this.r.accept.map(w => `<b class="t">${w}</b>`).join(', ') + '. Precisam ser <b>rejeitadas</b>: ' + this.r.reject.map(w => `<b style="color:var(--red)">${w}</b>`).join(', ') + '.'
+      : 'Mapa pronto.');
+    let h = '';
+    if (this.results) {
+      h += `<div class="wide"><table class="grid"><tr><th>palavra</th><th>esperado</th><th>seu mapa</th></tr>` +
+        this.results.map(x => `<tr class="pick ${x.want === x.got ? 'ok' : 'no'} ${this.selected === x.w ? 'sel' : ''}" data-act="show" data-w="${x.w}" tabindex="0"><td>${x.w}</td><td>${x.want ? 'aceita' : 'rejeitada'}</td><td>${x.want === x.got ? '✅' : '❌'} ${x.got ? 'aceita' : 'rejeitada'}</td></tr>`).join('') + '</table></div>';
+    }
+    if (this.phase === 'build') {
+      h += btn('test', '🧪 Testar mapa', 'green' + (run.tries >= 2 ? '' : ' wide'));
+      if (run.tries >= 2) h += btn('solve', '👁 Mostrar solução', 'secondary');
+    } else h += btn('next', this.ri + 1 < level.rounds.length ? 'Próximo mapa →' : 'Concluir nível 🏁', 'wide');
+    h += btn('restart', '↺ Reiniciar nível', 'secondary wide');
+    setControls(`<div class="btns">${h}</div>`);
+    renderTrace(sim ? traceRows(this.selected, sim.sets) : []);
+    drawView();
+  },
+};
+
+/* ---------- 7.7 O CARTÓGRAFO (construção de subconjuntos) ---------- */
+const Subset = {
+  start() { this.ri = 0; this.startRound(); },
+  startRound() {
+    loadAutomaton(level.rounds[this.ri].automaton);
+    this.rows = []; this.cells = {}; this.finSel = new Set(); this.notes = [];
+    const init = epsilonClosure([A.start]);
+    if (init.set.size > 1) this.phase = 'start';
+    else { this.rows.push(init.set); this.phase = 'cells'; }
+    run.progress = `Autômato ${this.ri + 1}/${level.rounds.length}`;
+    setStatus(this.phase === 'start'
+      ? 'Este AFND tem portal ε saindo de q0. O estado inicial do AFD é <b>fecho-ε({q0})</b>: marque-o no mapa.'
+      : `O estado inicial do AFD é D0 = fecho-ε({${A.start}}) = ${fmt(init.set)}. Vamos preencher a tabela.`);
+    this.render();
+  },
+  rowIndex(set) { return this.rows.findIndex(r => sameSet(r, set)); },
+  current() {
+    for (let i = 0; i < this.rows.length; i++) for (const s of ['a', 'b']) if (this.cells[i + s] == null) return { i, s };
+    return null;
+  },
+  expected() {
+    if (this.phase === 'start') return epsilonClosure([A.start]);
+    const c = this.current(); return step(this.rows[c.i], c.s);
+  },
+  room(id) {
+    if (!['start', 'cells'].includes(this.phase)) return;
+    view.marked.has(id) ? view.marked.delete(id) : view.marked.add(id);
+    view.extra = []; this.render();
+  },
+  key(ev) { if (ev.key === 'Enter' && ['start', 'cells'].includes(this.phase)) this.check(); },
+  check() {
+    const e = this.expected();
+    if (!judgeMarks(e)) return this.render();
+    itemCorrect();
+    this.place(e.set);
+    this.render();
+  },
+  place(set) {
+    view.marked = new Set(); view.hint = []; view.extra = []; view.missing = [];
+    if (this.phase === 'start') {
+      this.rows.push(set); this.phase = 'cells';
+      setStatus(`✅ D0 = ${fmt(set)}. Agora calcule as transições de cada estado do AFD.`, 'ok');
+      return;
+    }
+    const c = this.current();
+    let idx = this.rowIndex(set), isNew = false;
+    if (idx < 0) { this.rows.push(set); idx = this.rows.length - 1; isNew = true; }
+    this.cells[c.i + c.s] = idx;
+    let msg = `✅ δ<sub>D</sub>(D${c.i}, ${c.s}) = ${fmt(set)} = <b>D${idx}</b>.`;
+    if (isNew) msg += ` É um conjunto <b>novo</b>: ganhou uma linha na tabela.`;
+    else msg += ' Esse conjunto já existia: nada de linha nova.';
+    if (isNew && !set.size) { this.cells[idx + 'a'] = idx; this.cells[idx + 'b'] = idx; msg += ` D${idx} = ∅ é o estado <b>armadilha</b>: de ∅ só se vai para ∅ (preenchido automaticamente).`; }
+    if (!this.current()) { this.phase = 'finals'; msg += '<br>Tabela completa! Agora clique nas linhas dos estados do AFD que são <b>finais</b>.'; }
+    setStatus(msg, 'ok');
+  },
+  action(a, d) {
+    if (a === 'check') return this.check();
+    if (a === 'clear') { view.marked.clear(); view.extra = []; this.render(); }
+    if (a === 'reveal') { const e = this.expected(); revealMarks(e, this.phase === 'start' ? explain(null) : explain(this.rows[this.current().i], this.current().s)); this.pend = e; this.phase += '-rev'; this.render(); }
+    if (a === 'cont') { this.phase = this.phase.replace('-rev', ''); this.place(this.pend.set); view.trail = []; this.render(); }
+    if (a === 'fin' && this.phase === 'finals') { const i = +d.i; this.finSel.has(i) ? this.finSel.delete(i) : this.finSel.add(i); this.render(); }
+    if (a === 'finok') {
+      const want = new Set(this.rows.map((r, i) => isAccepting(r) ? i : -1).filter(i => i >= 0));
+      if (sameSet(want, this.finSel)) {
+        itemCorrect(); this.phase = 'done';
+        setStatus(`✅ Perfeito! O AFD tem <b>${this.rows.length}</b> estados e os finais são ${[...want].map(i => 'D' + i).join(', ')}: exatamente os conjuntos que contêm um estado de F = {${A.finals.join(', ')}}. Ele aceita a mesma linguagem: ${esc(A.language)}.`, 'ok');
+      } else {
+        itemWrong();
+        setStatus(`❌ Ainda não. Um estado do AFD é final quando o <b>conjunto</b> contém pelo menos um estado de F = {${A.finals.join(', ')}}.`, 'bad');
+      }
+      this.render();
+    }
+    if (a === 'next') { this.ri++; this.ri >= level.rounds.length ? finishLevel() : this.startRound(); }
+  },
+  render() {
+    const c = this.phase.startsWith('cells') ? this.current() : null;
+    view.active = c ? this.rows[c.i] : new Set();
+    view.marking = ['start', 'cells'].includes(this.phase);
+    renderTape(c ? c.s : '', 0, c ? 0 : -1, this.phase.startsWith('start'));
+    if (this.phase.startsWith('start')) setTask('Marque no mapa o conjunto <b>fecho-ε({q0})</b>: o estado inicial D0 do AFD.');
+    else if (c) setTask(`Calcule <b>δ<sub>D</sub>(D${c.i}, ${c.s})</b>. Os ♟ mostram D${c.i} = ${fmt(this.rows[c.i])}. Marque as salas alcançadas lendo “${c.s}”` + (hasEps() ? ' (com fecho-ε)' : '') + '. Se for ∅, confira sem marcar.');
+    else if (this.phase === 'finals') setTask('Clique nas linhas da tabela que são estados <b>finais</b> do AFD e confirme.');
+    else setTask('AFD construído! 🎉');
+    const name = i => i == null ? '' : `D${i}`;
+    const cellHtml = (i, s) => this.cells[i + s] != null ? name(this.cells[i + s]) : (c && c.i === i && c.s === s ? '❓' : '');
+    const pick = this.phase === 'finals';
+    let table = `<table class="grid"><tr><th>estado do AFD</th><th>a</th><th>b</th></tr>` +
+      this.rows.map((r, i) => `<tr class="${pick ? 'pick' : ''} ${this.finSel.has(i) || (this.phase === 'done' && isAccepting(r)) ? 'sel' : ''} ${c && c.i === i ? 'cur' : ''}" ${pick ? `data-act="fin" data-i="${i}" tabindex="0"` : ''}>
+        <td class="l">${this.phase === 'done' && isAccepting(r) ? '*' : ''}${i === 0 ? '→' : ''}D${i} = ${fmt(r)}</td>
+        <td class="${c && c.i === i && c.s === 'a' ? 'cur' : ''}">${cellHtml(i, 'a')}</td><td class="${c && c.i === i && c.s === 'b' ? 'cur' : ''}">${cellHtml(i, 'b')}</td></tr>`).join('') + '</table>';
+    let h = `<div class="wide"><strong>🗺️ Tabela do AFD</strong>${table}</div>`;
+    if (view.marking) {
+      h += btn('check', '✔ Conferir', 'green wide') + btn('clear', 'Limpar', 'secondary');
+      h += run.tries >= 2 ? btn('reveal', '👁 Mostrar resposta', 'secondary') : '<span></span>';
+    }
+    if (this.phase.endsWith('-rev')) h += btn('cont', 'Entendi, continuar →', 'wide');
+    if (pick) h += btn('finok', '✔ Confirmar estados finais', 'green wide');
+    if (this.phase === 'done') h += btn('next', this.ri + 1 < level.rounds.length ? 'Próximo autômato →' : 'Concluir nível 🏁', 'wide');
+    h += btn('restart', '↺ Reiniciar nível', 'secondary wide');
+    setControls(`<div class="btns">${h}</div>`);
+    renderTrace([]);
+    drawView();
+  },
+};
+
+/* ---------- 7.8 TUTORIAL ---------- */
+const TUTORIAL = [
+  { kind: 'info', text: 'Bem-vindo! Cada <b>sala</b> é um <b>estado</b> do AFND. Este mapa tem 6 salas: Q = {q0, qE, q1, q2, qF, qD}. Os corredores com <b>portas</b> são as <b>transições</b>.',
+    setup() { view.focus = new Set(Object.keys(A.nodes)); } },
+  { kind: 'click', target: 'q0', text: 'Toda exploração começa na sala com a etiqueta <b>▶ INÍCIO</b>. Clique nela no mapa.',
+    ok: 'Isso! <b>q0</b> é o <b>estado inicial</b>. É aqui que nasce o primeiro explorador ♟.', wrongMsg: id => `${id} não tem a etiqueta ▶ INÍCIO.` },
+  { kind: 'click', target: 'qF', text: 'Salas com <b>parede dourada dupla</b> guardam um tesouro: são os <b>estados finais</b> (conjunto F). Clique no estado final.',
+    setup() { view.active = new Set(['q0']); },
+    ok: 'Exato: F = {qF}. Uma palavra será aceita se, no fim da fita, houver explorador aqui.', wrongMsg: id => `${id} não tem parede dourada dupla. Procure a moldura dourada.` },
+  { kind: 'mcq', text: 'A fita de entrada é <b>ab</b>. Para atravessar uma porta, o explorador precisa <b>ler a letra</b> escrita nela. Partindo de <b>q0</b>, quantas portas com a letra <b>a</b> existem?',
+    setup() { view.active = new Set(['q0']); view.focus = new Set(['q0']); renderTape('ab', 0, 0); },
+    options: ['Nenhuma', 'Uma', 'Duas'], correct: 2,
+    ok: 'Duas! δ(q0, a) = {q1, q2}. Num AFND o explorador <b>se duplica</b>: uma cópia segue cada porta. Isso é o <b>não determinismo</b>.',
+    wrong: ['Olhe as portas douradas que saem de q0.', 'Conte de novo: há mais de uma porta “a” saindo de q0.'] },
+  { kind: 'info', text: 'A porta <b class="v">violeta</b> é um <b>portal ε</b>: atravessá-lo <b>não gasta letra</b>. Por isso, antes de ler a fita, já existe uma cópia do explorador em <b>qE</b>. Isso se chama <b>fecho-ε</b>: fecho-ε({q0}) = {q0, qE}.',
+    setup() { view.active = new Set(['q0', 'qE']); view.trail = [['q0', 'qE', 'ε']]; renderTape('ab', 0, -1, true); } },
+  { kind: 'mark', S: ['q0', 'qE'], sym: 'a', text: 'Leia a letra <b>a</b>. Os exploradores estão em {q0, qE}. Clique nas salas onde haverá exploradores <b>depois</b> de atravessar as portas “a” e depois em <b>Conferir</b>.',
+    setup() { renderTape('ab', 0, 0); },
+    ok: 'Perfeito: {q1, q2}. Repare: q0 e qE mandaram exploradores para q2, mas <b>dois exploradores na mesma sala contam como um só estado</b>. E q0 e qE ficaram vazias, porque não há porta “a” que volte para elas.' },
+  { kind: 'mark', S: ['q1', 'q2'], sym: 'b', text: 'Agora leia a letra <b>b</b>. Marque as salas onde haverá exploradores.',
+    setup() { renderTape('ab', 1, 1); },
+    ok: 'Isso: q1 —b→ qF e q2 —b→ qD. O conjunto agora é {qF, qD}.' },
+  { kind: 'mcq', text: 'A fita acabou com exploradores em <b>{qF, qD}</b>. A palavra <b>ab</b> é aceita?',
+    setup() { view.active = new Set(['qF', 'qD']); renderTape('ab', 2); },
+    options: ['Sim: pelo menos um explorador terminou num estado final.', 'Não: um explorador ficou preso no beco qD.', 'Depende de qual caminho eu escolher.'], correct: 0,
+    ok: 'Aceita! A aceitação de um AFND é <b>existencial</b>: basta <b>um</b> percurso terminar em F. O ramo preso em qD não atrapalha.',
+    wrong: [null, 'Um ramo sem saída não derruba os outros. O que importa é se <b>algum</b> explorador chegou em F.', 'O AFND não “escolhe”: ele acompanha todos os caminhos ao mesmo tempo.'] },
+  { kind: 'mcq', text: 'E se a fita fosse <b>abb</b>? Depois do segundo <b>b</b>, onde haverá exploradores?',
+    setup() { view.active = new Set(['qF', 'qD']); renderTape('abb', 2, 2); },
+    options: ['{qF}', '{qD}', '∅: nenhuma das duas salas tem porta “b”'], correct: 2,
+    ok: 'Exato: ∅. Todos os ramos morreram, então <b>abb é rejeitada</b>. Rejeitar significa que <b>nenhum</b> percurso termina em F.',
+    wrong: ['qF não tem nenhuma porta saindo dela.', 'qD é um beco: não tem porta “b”.'] },
+  { kind: 'info', final: true, text: '🎉 Você aprendeu as regras!<br>• S<sub>0</sub> = fecho-ε({q0})<br>• S<sub>i+1</sub> = fecho-ε( ⋃ δ(q, letra) )<br>• aceita ⇔ S<sub>n</sub> ∩ F ≠ ∅',
+    setup() { view.active = new Set(['qF', 'qD']); renderTape('ab', 2); } },
+];
+
+const Tutorial = {
+  start() { loadAutomaton(level.automaton); this.si = 0; this.enter(); },
+  enter() {
+    const s = this.s = TUTORIAL[this.si];
+    resetView(); renderTape('', 0);
+    this.phase = 'ask'; this.wrong = [];
+    if (s.kind === 'mark') view.active = new Set(s.S);
+    s.setup?.();
+    run.progress = `Passo ${this.si + 1}/${TUTORIAL.length}`;
+    setStatus(s.kind === 'info' ? 'Leia e clique em <b>Continuar</b>.' : s.kind === 'mcq' ? 'Escolha uma resposta.' : 'Use o mapa para responder.');
+    this.render();
+  },
+  room(id) {
+    if (this.phase !== 'ask') return;
+    const s = this.s;
+    if (s.kind === 'click') {
+      if (id === s.target) { itemCorrect(); view.focus = new Set([id]); this.done(s.ok); }
+      else { itemWrong(); setStatus('❌ ' + s.wrongMsg(id), 'bad'); shake(); }
+    }
+    if (s.kind === 'mark') { view.marked.has(id) ? view.marked.delete(id) : view.marked.add(id); view.extra = []; this.render(); }
+  },
+  done(msg) { this.phase = 'after'; setStatus('✅ ' + msg, 'ok'); this.render(); },
+  key(ev) { if (ev.key === 'Enter') { if (this.phase === 'after' || this.s.kind === 'info') this.action('ok'); else if (this.s.kind === 'mark') this.action('check'); } },
+  action(a, d) {
+    const s = this.s;
+    if (a === 'ok') {
+      if (s.final) return finishLevel();
+      this.si++; this.enter();
+    }
+    if (a === 'check' && s.kind === 'mark' && this.phase === 'ask') {
+      const e = step(new Set(s.S), s.sym);
+      if (judgeMarks(e)) { itemCorrect(); view.active = e.set; view.trail = e.trail; view.marked = new Set(); view.hint = []; this.done(s.ok); }
+      else this.render();
+    }
+    if (a === 'reveal') { const e = step(new Set(s.S), s.sym); revealMarks(e, explain(new Set(s.S), s.sym)); view.active = e.set; this.phase = 'after'; this.render(); }
+    if (a === 'opt' && this.phase === 'ask') {
+      const i = +d.i;
+      if (i === s.correct) { itemCorrect(); this.done(s.ok); }
+      else { itemWrong(); this.wrong.push(i); setStatus('❌ ' + (s.wrong[i] || 'Não é essa.'), 'bad'); this.render(); }
+    }
+  },
+  render() {
+    const s = this.s;
+    view.marking = this.phase === 'ask' && (s.kind === 'click' || s.kind === 'mark');
+    setTask(s.text);
+    let h = '';
+    if (s.kind === 'info' || this.phase === 'after') h += btn('ok', s.final ? 'Concluir tutorial 🏁' : 'Continuar →', 'wide');
+    else if (s.kind === 'mark') {
+      h += btn('check', '✔ Conferir', 'green') + btn('clear-t', 'Limpar', 'secondary');
+      if (run.tries >= 2) h += btn('reveal', '👁 Mostrar resposta', 'secondary wide');
+    } else if (s.kind === 'mcq') {
+      h += '<div class="wide opts">' + s.options.map((o, i) => btn('opt', o, 'opt' + (this.wrong.includes(i) ? ' wrong' : ''), `data-i="${i}" ${this.wrong.includes(i) ? 'disabled' : ''}`)).join('') + '</div>';
+    }
+    h += btn('restart', '↺ Recomeçar tutorial', 'secondary wide');
+    setControls(`<div class="btns">${h}</div>`);
+    renderTrace([]);
+    drawView();
+  },
+};
+// “Limpar” do tutorial
+const _tutAction = Tutorial.action;
+Tutorial.action = function (a, d) { if (a === 'clear-t') { view.marked.clear(); view.extra = []; return this.render(); } return _tutAction.call(this, a, d); };
+
+/* ---------- 7.9 LABORATÓRIO DO PROFESSOR ---------- */
+const Lab = {
+  start() { this.aut = this.aut || 'ref'; loadAutomaton(this.aut); this.begin(A.samples[0]); },
+  begin(word) {
+    this.word = word; this.idx = 0; resetView();
+    this.S = new Set([A.start]); this.rows = [];
+    this.pendingEps = epsilonClosure(this.S).set.size > 1;
+    if (!this.pendingEps) this.rows.push({ label: 'S0', sym: 'início', set: this.S });
+    run.progress = '';
+    setStatus(this.pendingEps ? 'Há portal ε saindo da entrada. Aplique o <b>fecho-ε</b> antes da primeira letra.' : 'Clique em <b>Próxima porta</b> (ou Espaço). Antes, peça um palpite à turma!');
+    this.render();
+  },
+  eps() {
+    if (!this.pendingEps) return;
+    const before = this.S, c = epsilonClosure(this.S);
+    this.S = c.set; view.trail = c.trail; this.pendingEps = false;
+    this.rows.push({ label: `S${this.idx}`, sym: this.idx ? `${this.word[this.idx - 1]} + ε` : 'início + ε', set: this.S });
+    const added = ordered([...c.set].filter(s => !before.has(s)));
+    setStatus(`🔮 Portais ε atravessados sem gastar letra. Novos exploradores em ${added.join(', ')}. S = <b>${fmt(this.S)}</b>.`);
+    this.render();
+  },
+  next() {
+    if (this.idx >= this.word.length) return;
+    if (this.pendingEps) { setStatus('⚠️ Ainda há portais ε abertos. Aplique o fecho-ε antes de ler a próxima letra.', 'bad'); return; }
+    const sym = this.word[this.idx], m = move(this.S, sym);
+    const dead = ordered([...this.S].filter(s => !(A.trans[s][sym] || []).length));
+    this.S = m.set; view.trail = m.trail; this.idx++;
+    this.pendingEps = epsilonClosure(m.set).set.size > m.set.size;
+    if (!this.pendingEps) this.rows.push({ label: `S${this.idx}`, sym, set: this.S });
+    let t = `🚪 Letra <b>${sym}</b> lida. Exploradores: <b>${fmt(this.S)}</b>. `;
+    if (dead.length) t += `Sem porta “${sym}”: ${dead.join(', ')} (ramo morre). `;
+    if (this.pendingEps) t += 'Há portais ε a atravessar: <b>🔮 Portal ε</b>.';
+    else if (this.idx === this.word.length) t += 'A fita acabou: pergunte à turma e revele o resultado.';
+    setStatus(t); this.render();
+  },
+  result() {
+    if (this.idx < this.word.length || this.pendingEps) return;
+    const acc = isAccepting(this.S);
+    setStatus(acc ? `🏆 <b>ACEITA!</b> Depois de ler “${this.word}”, há explorador em estado final: ${fmt(this.S)}.`
+      : `💀 <b>REJEITADA.</b> Depois de ler “${this.word}”, nenhum explorador está em estado final: ${fmt(this.S)}.`, acc ? 'ok' : 'bad');
+  },
+  key(ev) {
+    if (ev.code === 'Space') { ev.preventDefault(); this.next(); }
+    if (ev.key.toLowerCase() === 'e') this.eps();
+    if (ev.key.toLowerCase() === 'r') this.begin(this.word);
+  },
+  action(a) {
+    if (a === 'eps') this.eps();
+    if (a === 'step') this.next();
+    if (a === 'result') this.result();
+    if (a === 'again') this.begin(this.word);
+    if (a === 'aut') { this.aut = $('labAut').value; loadAutomaton(this.aut); this.begin(A.samples[0]); }
+    if (a === 'word' || a === 'enter') {
+      const v = $('labWord').value.trim().toLowerCase();
+      if (!/^[ab]{0,20}$/.test(v)) { setStatus('Digite até 20 letras, somente a e b.', 'bad'); return; }
+      this.begin(v);
+    }
+    if (a === 'sample') this.begin(A.samples[+arguments[1].i]);
+  },
+  render() {
+    view.active = this.S;
+    renderTape(this.word, this.idx, this.pendingEps ? -1 : this.idx, this.pendingEps);
+    const fin = this.idx >= this.word.length;
+    setTask(this.pendingEps ? '🔮 Há portais ε a atravessar. Aplique o <b>fecho-ε</b> antes de seguir.'
+      : fin ? 'A fita terminou. Revele o resultado.' : `Próxima letra: <b>${this.word[this.idx]}</b>. Em quais salas os exploradores vão estar?`);
+    const opts = Object.entries(AUTOMATA).map(([k, v]) => `<option value="${k}" ${k === this.aut ? 'selected' : ''}>${v.name}</option>`).join('');
+    setControls(`<div class="btns">
+      <div class="wide"><label for="labAut">Autômato</label><select id="labAut" data-change="aut">${opts}</select>
+      <label for="labWord">Palavra (Enter para carregar)</label><input id="labWord" class="mono" maxlength="20" autocomplete="off" spellcheck="false" value="${esc(this.word)}">
+      <div class="toks">${A.samples.map((w, i) => btn('sample', w, '', `data-i="${i}"`)).join('')}</div></div>
+      ${hasEps() ? btn('eps', '🔮 Portal ε', 'secondary', this.pendingEps ? '' : 'disabled') : ''}
+      ${btn('step', '🚪 Próxima porta', hasEps() ? '' : 'wide', fin || this.pendingEps ? 'disabled' : '')}
+      ${btn('result', '🏆 Revelar resultado', 'green wide', !fin || this.pendingEps ? 'disabled' : '')}
+      ${btn('again', '↺ Recomeçar', 'secondary wide')}
+      <p class="subtle wide">Atalhos: <b>Espaço</b> próxima porta • <b>E</b> portal ε • <b>R</b> recomeçar. O fecho-ε é um passo explícito, para a turma ver.</p></div>`);
+    renderTrace(this.rows);
+    drawView();
+  },
+};
+
+const ACTIVITIES = { tutorial: Tutorial, predict: Predict, classify: Classify, route: Route, hunt: Hunt, write: Write, repair: Repair, subset: Subset, lab: Lab };
+
+/* =============================================================
+   8. FLUXO: início, fases, fim de fase
+   ============================================================= */
+function isUnlocked(i) {
+  const d = store.load();
+  return i === 0 || d.unlockAll || !!d.done[LEVELS[i - 1].id];
+}
+
+function renderHome() {
+  const d = store.load();
+  const doneCount = LEVELS.filter(l => d.done[l.id]).length;
+  $('progText').textContent = `Progresso: ${doneCount}/${LEVELS.length} níveis • ${Object.keys(d.ach).length}/${Object.keys(ACHIEVEMENTS).length} conquistas`;
+  $('progBar').style.width = (100 * doneCount / LEVELS.length) + '%';
+  $('unlockAll').checked = !!d.unlockAll;
+  $('worlds').innerHTML = WORLDS.map(w => {
+    const lv = LEVELS.map((l, i) => [l, i]).filter(([l]) => l.world === w.n);
+    const got = lv.reduce((s, [l]) => s + (d.done[l.id] || 0), 0);
+    return `<section class="card world"><h2><span>${w.emoji} ${w.name}</span><span class="badge">★ ${got}/${lv.length * 3}</span></h2>
+      <p class="wdesc">${w.desc}</p><div class="tiles">` +
+      lv.map(([l, i]) => {
+        const st = d.done[l.id] || 0, open = isUnlocked(i);
+        return `<button class="tile ${st ? 'done' : ''}" data-level="${l.id}" ${open ? '' : 'disabled'} aria-label="${l.title}${open ? '' : ' (bloqueado)'}">
+          <span class="ico">${open ? l.icon : '🔒'}</span>
+          <span><span class="tt">${w.n}.${lv.findIndex(([x]) => x === l) + 1} ${l.title}</span><span class="td">${l.short}</span></span>
+          <span class="st" aria-label="${st} de 3 estrelas">${'★'.repeat(st)}${'☆'.repeat(3 - st)}</span></button>`;
+      }).join('') + '</div></section>';
+  }).join('');
+  document.querySelectorAll('.tile').forEach(b => b.addEventListener('click', () => startLevel(b.dataset.level)));
+  $('achs').innerHTML = Object.entries(ACHIEVEMENTS).map(([id, [ic, name, desc]]) =>
+    `<div class="ach ${d.ach[id] ? '' : 'locked'}"><span class="ai">${ic}</span><b>${name}</b>${desc}</div>`).join('');
+}
+
+function showHome() {
+  runToken++; level = null; act = null;
+  closeModal();
+  $('game').classList.add('hidden'); $('know').classList.add('hidden'); $('home').classList.remove('hidden');
+  renderHome(); window.scrollTo(0, 0);
+}
+
+function startLevel(id, { brief = true } = {}) {
+  closeModal();
+  level = id === 'lab' ? { id: 'lab', type: 'lab', title: 'Laboratório do professor', world: 0 } : LEVELS.find(l => l.id === id);
+  runToken++;
+  Object.assign(run, { items: 0, hits: 0, score: 0, tries: 0, progress: '' });
+  $('home').classList.add('hidden'); $('game').classList.remove('hidden');
+  const w = WORLDS.find(x => x.n === level.world);
+  $('levelTitle').innerHTML = `${level.icon || '🎓'} ${level.title}<small>${w ? w.emoji + ' ' + w.name : 'Modo livre: escolha qualquer autômato e palavra'}</small>`;
+  $('btnBrief').classList.toggle('hidden', !level.brief);
+  act = ACTIVITIES[level.type];
+  act.start();
+  renderHud();
+  window.scrollTo(0, 0);
+  if (brief && level.brief) showBrief();
+}
+
+function showBrief() {
+  openModal(`${level.icon} Missão: ${level.title}`, '', level.brief, [{ label: 'Começar →', cls: 'wide', fn: closeModal }]);
+}
+
+function finishLevel() {
+  const ratio = run.items ? run.hits / run.items : 1;
+  const stars = ratio >= 0.9 ? 3 : ratio >= 0.7 ? 2 : 1;
+  const d = store.load();
+  d.done[level.id] = Math.max(d.done[level.id] || 0, stars); store.save();
+  if (level.ach) unlock(level.ach);
+  if (stars === 3) unlock('perfect');
+  if (LEVELS.filter(l => l.world <= 3).every(l => d.done[l.id])) unlock('master');
+  const i = LEVELS.indexOf(level), next = LEVELS[i + 1];
+  const btns = [{ label: '↺ Jogar de novo', cls: 'secondary', fn: () => startLevel(level.id, { brief: false }) }];
+  if (next) btns.push({ label: `Próxima: ${next.title} →`, cls: '', fn: () => startLevel(next.id) });
+  else btns.push({ label: '🏠 Voltar ao início', cls: '', fn: showHome });
+  openModal(`🏁 Nível concluído: ${level.title}`, '★'.repeat(stars) + '☆'.repeat(3 - stars),
+    `<p>Acertos de primeira: <b>${run.hits}/${run.items}</b> (${Math.round(ratio * 100)}%) • Pontos: <b>${run.score}</b></p>
+     <div class="concept"><b>O que você praticou:</b><ul>${level.learned.map(l => `<li>${l}</li>`).join('')}</ul></div>
+     ${stars < 3 ? '<p class="subtle">Quer 3 estrelas? Jogue de novo: as estrelas contam só os acertos de primeira, e o melhor resultado fica salvo.</p>' : ''}`,
+    btns);
+}
+
+/* ---------- modal ---------- */
+function openModal(title, stars, html, buttons) {
+  $('modalTitle').textContent = title;
+  $('modalStars').textContent = stars;
+  $('modalStars').classList.toggle('hidden', !stars);
+  $('modalBody').innerHTML = html;
+  $('modalBtns').replaceChildren(...buttons.map(b => {
+    const el = document.createElement('button');
+    el.className = b.cls; el.innerHTML = b.label; el.onclick = b.fn;
+    if (buttons.length === 1) el.classList.add('wide');
+    return el;
+  }));
+  $('modal').classList.remove('hidden');
+  $('modalBtns').lastElementChild?.focus();
+}
+function closeModal() { $('modal').classList.add('hidden'); }
+
+/* =============================================================
+   9. EVENTOS
+   ============================================================= */
+$('controls').addEventListener('click', e => {
+  const b = e.target.closest('[data-act]');
+  if (!b || b.disabled) return;
+  if (b.dataset.act === 'restart') return startLevel(level.id, { brief: false });
+  act?.action(b.dataset.act, b.dataset);
+});
+$('controls').addEventListener('keydown', e => {
+  if (e.key === 'Enter' && e.target.matches('input')) { e.preventDefault(); act?.action('enter', e.target.dataset); return; }
+  if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('tr[data-act]')) { e.preventDefault(); act?.action(e.target.dataset.act, e.target.dataset); }
+});
+$('controls').addEventListener('change', e => { if (e.target.dataset.change) act?.action(e.target.dataset.change, e.target.dataset); });
+$('controls').addEventListener('input', e => { if (e.target.id === 'wChain') renderTape(e.target.value.toLowerCase().replace(/[^ab]/g, ''), 0); });
+
+$('btnHome').onclick = showHome;
+$('btnBrief').onclick = showBrief;
+$('btnLab').onclick = () => startLevel('lab');
+$('btnGloss').onclick = () => openModal('📖 Glossário', '',
+  '<table class="grid">' + GLOSSARY.map(([t, d]) => `<tr><td class="l">${t}</td><td style="text-align:left;font-family:inherit">${d}</td></tr>`).join('') + '</table>',
+  [{ label: 'Fechar', cls: 'secondary', fn: closeModal }]);
+$('unlockAll').onchange = e => { store.load().unlockAll = e.target.checked; store.save(); renderHome(); };
+$('btnReset').onclick = () => {
+  if (!confirm('Apagar todas as estrelas e conquistas deste navegador?')) return;
+  store.data = { done: {}, ach: {} }; store.save(); renderHome();
+};
+
+document.addEventListener('keydown', ev => {
+  if (!$('modal').classList.contains('hidden')) { if (ev.key === 'Escape' && $('modalBtns').children.length === 1) closeModal(); return; }
+  const tag = document.activeElement?.tagName;
+  if (['INPUT', 'SELECT', 'TEXTAREA', 'BUTTON'].includes(tag)) return;
+  if (document.activeElement?.matches?.('tr[data-act]')) return;
+  act?.key?.(ev);
+});
+
+/* =============================================================
+   QR CODE (offline, sem bibliotecas)
+   Modo byte (UTF-8), correção de erros nível M, versões 1 a 10
+   (até 213 bytes: suficiente para um link do GitHub Pages ou Vercel).
+   Segue a norma ISO/IEC 18004.
+   ============================================================= */
+const QR = (() => {
+  const ECC_PER_BLOCK = [0, 10, 16, 26, 18, 24, 16, 18, 22, 22, 26];
+  const NUM_BLOCKS = [0, 1, 1, 1, 2, 2, 4, 4, 4, 5, 5];
+  const rawModules = v => {
+    let r = (16 * v + 128) * v + 64;
+    if (v >= 2) { const n = Math.floor(v / 7) + 2; r -= (25 * n - 10) * n - 55; if (v >= 7) r -= 36; }
+    return r;
+  };
+  const dataCodewords = v => Math.floor(rawModules(v) / 8) - ECC_PER_BLOCK[v] * NUM_BLOCKS[v];
+  const gfMul = (x, y) => { let z = 0; for (let i = 7; i >= 0; i--) { z = (z << 1) ^ ((z >>> 7) * 0x11D); z ^= ((y >>> i) & 1) * x; } return z & 0xFF; };
+  function rsDivisor(deg) {
+    const r = new Array(deg).fill(0); r[deg - 1] = 1; let root = 1;
+    for (let i = 0; i < deg; i++) {
+      for (let j = 0; j < r.length; j++) { r[j] = gfMul(r[j], root); if (j + 1 < r.length) r[j] ^= r[j + 1]; }
+      root = gfMul(root, 0x02);
+    }
+    return r;
+  }
+  function rsRemainder(data, div) {
+    const r = div.map(() => 0);
+    for (const b of data) {
+      const f = b ^ r.shift(); r.push(0);
+      div.forEach((c, i) => { r[i] ^= gfMul(c, f); });
+    }
+    return r;
+  }
+  function alignPositions(v, size) {
+    if (v === 1) return [];
+    const n = Math.floor(v / 7) + 2, step = Math.ceil((v * 4 + 4) / (n * 2 - 2)) * 2, res = [6];
+    for (let p = size - 7; res.length < n; p -= step) res.splice(1, 0, p);
+    return res;
+  }
+
+  function encode(text) {
+    const bytes = Array.from(new TextEncoder().encode(text));
+    let v = 1;
+    for (; v <= 10; v++) {
+      const cap = dataCodewords(v) * 8, cc = v < 10 ? 8 : 16;
+      if (4 + cc + bytes.length * 8 <= cap) break;
+    }
+    if (v > 10) throw new Error('Link longo demais para o QR code (máx. 213 bytes).');
+    const size = v * 4 + 17, cc = v < 10 ? 8 : 16;
+    // ---- bits de dados
+    const bits = [];
+    const put = (val, len) => { for (let i = len - 1; i >= 0; i--) bits.push((val >>> i) & 1); };
+    put(4, 4); put(bytes.length, cc); bytes.forEach(b => put(b, 8));
+    const cap = dataCodewords(v) * 8;
+    put(0, Math.min(4, cap - bits.length));
+    put(0, (8 - bits.length % 8) % 8);
+    for (let pad = 0xEC; bits.length < cap; pad ^= 0xEC ^ 0x11) put(pad, 8);
+    const data = [];
+    for (let i = 0; i < bits.length; i += 8) data.push(parseInt(bits.slice(i, i + 8).join(''), 2));
+    // ---- blocos + Reed-Solomon + intercalação
+    const nb = NUM_BLOCKS[v], ecl = ECC_PER_BLOCK[v], raw = Math.floor(rawModules(v) / 8);
+    const nShort = nb - raw % nb, shortLen = Math.floor(raw / nb), div = rsDivisor(ecl);
+    const blocks = [];
+    for (let i = 0, k = 0; i < nb; i++) {
+      const dat = data.slice(k, k + shortLen - ecl + (i < nShort ? 0 : 1)); k += dat.length;
+      const ecc = rsRemainder(dat, div);
+      if (i < nShort) dat.push(0);
+      blocks.push(dat.concat(ecc));
+    }
+    const all = [];
+    for (let i = 0; i < blocks[0].length; i++)
+      blocks.forEach((b, j) => { if (i !== shortLen - ecl || j >= nShort) all.push(b[i]); });
+    // ---- matriz e padrões fixos
+    const M = Array.from({ length: size }, () => new Array(size).fill(false));
+    const F = Array.from({ length: size }, () => new Array(size).fill(false));
+    const set = (x, y, d) => { M[y][x] = d; F[y][x] = true; };
+    for (let i = 0; i < size; i++) { set(6, i, i % 2 === 0); set(i, 6, i % 2 === 0); }
+    const finder = (cx, cy) => {
+      for (let dy = -4; dy <= 4; dy++) for (let dx = -4; dx <= 4; dx++) {
+        const x = cx + dx, y = cy + dy, d = Math.max(Math.abs(dx), Math.abs(dy));
+        if (x >= 0 && x < size && y >= 0 && y < size) set(x, y, d !== 2 && d !== 4);
+      }
+    };
+    finder(3, 3); finder(size - 4, 3); finder(3, size - 4);
+    const al = alignPositions(v, size), last = al.length - 1;
+    al.forEach((ax, i) => al.forEach((ay, j) => {
+      if ((i === 0 && j === 0) || (i === 0 && j === last) || (i === last && j === 0)) return;
+      for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) set(ax + dx, ay + dy, Math.max(Math.abs(dx), Math.abs(dy)) !== 1);
+    }));
+    const drawFormat = mask => {
+      const d = (0 << 3) | mask; let r = d;   // nível M = 00
+      for (let i = 0; i < 10; i++) r = (r << 1) ^ ((r >>> 9) * 0x537);
+      const b = ((d << 10) | r) ^ 0x5412, bit = i => ((b >>> i) & 1) === 1;
+      for (let i = 0; i <= 5; i++) set(8, i, bit(i));
+      set(8, 7, bit(6)); set(8, 8, bit(7)); set(7, 8, bit(8));
+      for (let i = 9; i < 15; i++) set(14 - i, 8, bit(i));
+      for (let i = 0; i < 8; i++) set(size - 1 - i, 8, bit(i));
+      for (let i = 8; i < 15; i++) set(8, size - 15 + i, bit(i));
+      set(8, size - 8, true);
+    };
+    drawFormat(0);
+    if (v >= 7) {
+      let r = v; for (let i = 0; i < 12; i++) r = (r << 1) ^ ((r >>> 11) * 0x1F25);
+      const b = (v << 12) | r;
+      for (let i = 0; i < 18; i++) { const d = ((b >>> i) & 1) === 1, a = size - 11 + i % 3, c = Math.floor(i / 3); set(a, c, d); set(c, a, d); }
+    }
+    // ---- dados em zigue-zague
+    let n = 0;
+    for (let right = size - 1; right >= 1; right -= 2) {
+      if (right === 6) right = 5;
+      for (let vert = 0; vert < size; vert++) for (let j = 0; j < 2; j++) {
+        const x = right - j, up = ((right + 1) & 2) === 0, y = up ? size - 1 - vert : vert;
+        if (!F[y][x] && n < all.length * 8) { M[y][x] = ((all[n >>> 3] >>> (7 - (n & 7))) & 1) === 1; n++; }
+      }
+    }
+    // ---- máscara de menor penalidade
+    const maskFn = [
+      (x, y) => (x + y) % 2 === 0, (x, y) => y % 2 === 0, x => x % 3 === 0, (x, y) => (x + y) % 3 === 0,
+      (x, y) => (Math.floor(x / 3) + Math.floor(y / 2)) % 2 === 0, (x, y) => x * y % 2 + x * y % 3 === 0,
+      (x, y) => (x * y % 2 + x * y % 3) % 2 === 0, (x, y) => ((x + y) % 2 + x * y % 3) % 2 === 0,
+    ];
+    const applyMask = m => { for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) if (!F[y][x] && maskFn[m](x, y)) M[y][x] = !M[y][x]; };
+    const penalty = () => {
+      let p = 0, dark = 0;
+      const line = get => {
+        let run = 1;
+        for (let i = 1; i <= size; i++) {
+          if (i < size && get(i) === get(i - 1)) run++;
+          else { if (run >= 5) p += run - 2; run = 1; }
+        }
+        const s = Array.from({ length: size }, (_, i) => get(i) ? 1 : 0).join('');
+        p += 40 * ((s.match(/(?=10111010000)/g) || []).length + (s.match(/(?=00001011101)/g) || []).length);
+      };
+      for (let k = 0; k < size; k++) { line(i => M[k][i]); line(i => M[i][k]); }
+      for (let y = 0; y < size - 1; y++) for (let x = 0; x < size - 1; x++) {
+        const c = M[y][x]; if (c === M[y][x + 1] && c === M[y + 1][x] && c === M[y + 1][x + 1]) p += 3;
+      }
+      M.forEach(r => r.forEach(c => { if (c) dark++; }));
+      const tot = size * size; p += (Math.ceil(Math.abs(dark * 20 - tot * 10) / tot) - 1) * 10;
+      return p;
+    };
+    let best = 0, bestP = Infinity;
+    for (let m = 0; m < 8; m++) {
+      applyMask(m); drawFormat(m);
+      const p = penalty(); if (p < bestP) { bestP = p; best = m; }
+      applyMask(m);
+    }
+    applyMask(best); drawFormat(best);
+    return { size, version: v, modules: M };
+  }
+
+  function draw(canvas, text, scale = 8) {
+    const q = encode(text), border = 4, px = (q.size + border * 2) * scale;
+    canvas.width = canvas.height = px;
+    const g = canvas.getContext('2d');
+    g.fillStyle = '#fff'; g.fillRect(0, 0, px, px); g.fillStyle = '#000';
+    for (let y = 0; y < q.size; y++) for (let x = 0; x < q.size; x++)
+      if (q.modules[y][x]) g.fillRect((x + border) * scale, (y + border) * scale, scale, scale);
+    return q;
+  }
+  return { encode, draw };
+})();
+
+/* =============================================================
+   11. CONHECIMENTO — conteúdo teórico em linguagem simples
+   Organizado do conhecimento prévio ao avançado, com exemplos,
+   testes rápidos e referências da disciplina.
+   ============================================================= */
+const KNOW = [
+  {
+    id: 'jogar', icon: '🎮', title: 'Como jogar', level: 'Instruções',
+    html: `
+      <p>O <b>Labirinto de Marcadores</b> transforma um autômato num mapa. Cada parte do mapa corresponde a uma parte da definição formal:</p>
+      <table class="grid kt">
+        <tr><th>No jogo</th><th>No autômato</th></tr>
+        <tr><td class="l">Sala</td><td>Estado (q0, q1, …)</td></tr>
+        <tr><td class="l">Porta com letra</td><td>Transição que consome o símbolo a ou b</td></tr>
+        <tr><td class="l">Portal ε violeta</td><td>Transição vazia: muda de estado sem ler letra</td></tr>
+        <tr><td class="l">🚩 Entrada</td><td>Estado inicial q0</td></tr>
+        <tr><td class="l">Parede dourada dupla 🏆</td><td>Estado final (de aceitação)</td></tr>
+        <tr><td class="l">Explorador ♟</td><td>Estado ativo: onde o autômato <i>pode</i> estar agora</td></tr>
+        <tr><td class="l">Fita de entrada</td><td>A palavra que o autômato está lendo</td></tr>
+      </table>
+      <h4>Passo a passo</h4>
+      <ol>
+        <li>Comece pelo <b>Tutorial guiado</b> (nível 1.1). Os níveis seguintes são liberados em ordem.</li>
+        <li>Leia a <b>Missão</b> de cada nível: ela explica a ideia que será treinada.</li>
+        <li>Responda clicando nas salas, escolhendo portas ou digitando rotas. O jogo confere a resposta e explica o porquê.</li>
+        <li>Errou? Você recebe uma <b>pista</b> mais forte e tenta de novo. Não há vidas nem cronômetro.</li>
+        <li>As <b>estrelas</b> contam só os acertos de primeira. Pode repetir o nível quantas vezes quiser.</li>
+        <li>A tabela <b>Conjuntos de estados ativos</b> mostra S₀, S₁, …, Sₙ: é o “raio-x” formal do que o mapa mostra.</li>
+      </ol>
+      <div class="concept">Dica: o botão <b>📚 Conhecimento</b> também aparece dentro de cada nível e abre direto a seção da teoria usada naquele nível.</div>`,
+  },
+  {
+    id: 'previo', icon: '🧰', title: 'Conhecimento prévio', level: 'Antes de começar',
+    html: `
+      <p>Para entender um AFND você precisa de quatro ideias que vêm antes dele.</p>
+      <h4>1. Alfabeto, palavra e linguagem</h4>
+      <ul>
+        <li><b>Alfabeto (Σ)</b>: conjunto finito de símbolos. No jogo, Σ = {a, b}.</li>
+        <li><b>Palavra (ou cadeia)</b>: sequência finita de símbolos do alfabeto, como <code>abba</code>. A palavra vazia é escrita <b>ε</b> e tem tamanho 0.</li>
+        <li><b>Linguagem</b>: um conjunto de palavras. Exemplo: L = { palavras sobre {a, b} que terminam em “ab” } = { ab, aab, bab, abab, … }.</li>
+      </ul>
+      <h4>2. Conjuntos</h4>
+      <p>Você vai lidar com <b>conjuntos de estados</b>, como {q0, q1}. Lembre: a ordem não importa, não há repetição, e o conjunto vazio <b>∅</b> não tem elemento nenhum. A <b>união</b> {q0} ∪ {q1, q2} = {q0, q1, q2}.</p>
+      <h4>3. Autômato finito determinístico (AFD)</h4>
+      <p>Um AFD é uma “máquina” que lê a palavra letra por letra e, a cada letra, vai para <b>exatamente um</b> próximo estado. Ao final, aceita a palavra se parou num estado final.</p>
+      <div class="example"><b>Exemplo — AFD que aceita palavras com número par de “a”:</b>
+        <table class="grid kt"><tr><th>δ</th><th>a</th><th>b</th></tr>
+        <tr><td class="l">→* P (par)</td><td>I</td><td>P</td></tr>
+        <tr><td class="l">I (ímpar)</td><td>P</td><td>I</td></tr></table>
+        Lendo <code>aba</code>: P —a→ I —b→ I —a→ P. Terminou em P, que é final: <b>aceita</b>.</div>
+      <h4>4. Função de transição</h4>
+      <p>δ(estado, símbolo) diz para onde ir. No AFD, a resposta é <b>um</b> estado. No AFND, a resposta será um <b>conjunto</b> de estados, e essa é toda a diferença.</p>`,
+    quiz: [
+      { q: 'Qual destas é uma palavra sobre Σ = {a, b}?', opts: ['abc', 'baab', '{a, b}'], ok: 1,
+        why: '“baab” usa só a e b. “abc” tem o símbolo c, que não está em Σ; {a, b} é o próprio alfabeto, não uma palavra.' },
+      { q: 'Quanto é {q0, q1} ∪ {q1, q2}?', opts: ['{q1}', '{q0, q1, q1, q2}', '{q0, q1, q2}'], ok: 2,
+        why: 'A união junta os elementos sem repetir: {q0, q1, q2}. {q1} seria a interseção.' },
+    ],
+  },
+  {
+    id: 'basico', icon: '🌱', title: 'Básico: o que é um AFND', level: 'Nível 1 — Fácil', practice: ['tutorial', 'prever1', 'tribunal'],
+    html: `
+      <p>Num <b>autômato finito não determinístico (AFND)</b>, um estado pode ter <b>vários</b> caminhos para a mesma letra, ou <b>nenhum</b>. Em vez de escolher um caminho, pense que o autômato <b>segue todos ao mesmo tempo</b>: no jogo, o explorador se duplica.</p>
+      <h4>Definição formal</h4>
+      <p>Um AFND é uma quíntupla <b>M = (Q, Σ, δ, q0, F)</b>:</p>
+      <ul>
+        <li><b>Q</b>: conjunto finito de estados (as salas);</li>
+        <li><b>Σ</b>: alfabeto (as letras das portas);</li>
+        <li><b>δ: Q × Σ → 𝒫(Q)</b>: função de transição, que devolve um <b>conjunto</b> de estados (pode ser vazio);</li>
+        <li><b>q0 ∈ Q</b>: estado inicial (a entrada 🚩);</li>
+        <li><b>F ⊆ Q</b>: estados finais (os tesouros 🏆).</li>
+      </ul>
+      <div class="example"><b>Exemplo — AFND que aceita palavras que terminam em “ab”</b> (é o mapa do nível 1.2):
+        <table class="grid kt"><tr><th>δ</th><th>a</th><th>b</th></tr>
+        <tr><td class="l">→ q0</td><td>{q0, q1}</td><td>{q0}</td></tr>
+        <tr><td class="l">q1</td><td>∅</td><td>{q2}</td></tr>
+        <tr><td class="l">* q2</td><td>∅</td><td>∅</td></tr></table>
+        Em q0, a letra <b>a</b> leva a <b>dois</b> lugares: o autômato “aposta” que esse a pode ser o penúltimo símbolo.</div>
+      <h4>Como ler uma palavra: conjuntos S₀, S₁, …</h4>
+      <p>Comece com S₀ = {q0}. A cada letra, aplique δ a <b>todos</b> os estados do conjunto e junte os resultados.</p>
+      <div class="example"><b>Lendo <code>aab</code>:</b>
+        <table class="grid kt"><tr><th>passo</th><th>letra</th><th>conjunto de estados ativos</th></tr>
+        <tr><td>S₀</td><td>—</td><td>{q0}</td></tr>
+        <tr><td>S₁</td><td>a</td><td>δ(q0,a) = {q0, q1}</td></tr>
+        <tr><td>S₂</td><td>a</td><td>δ(q0,a) ∪ δ(q1,a) = {q0, q1} ∪ ∅ = {q0, q1}</td></tr>
+        <tr><td>S₃</td><td>b</td><td>δ(q0,b) ∪ δ(q1,b) = {q0} ∪ {q2} = <b>{q0, q2}</b></td></tr></table>
+        S₃ contém q2, que é final. Logo, <b>aab é aceita</b>.</div>
+      <div class="concept">Um explorador que não tem porta para a letra lida <b>some</b> (o ramo morre). Isso não afeta os outros exploradores.</div>`,
+    quiz: [
+      { q: 'No AFND acima, qual é o conjunto depois de ler apenas “a” (S₁)?', opts: ['{q1}', '{q0, q1}', '{q0}'], ok: 1,
+        why: 'δ(q0, a) = {q0, q1}: o explorador se duplica, um fica em q0 e outro vai para q1.' },
+      { q: 'A palavra “ba” é aceita pelo AFND acima?', opts: ['Sim', 'Não'], ok: 1,
+        why: 'S₀={q0}, S₁=δ(q0,b)={q0}, S₂=δ(q0,a)={q0,q1}. Nenhum estado final em S₂, então é rejeitada (“ba” não termina em “ab”).' },
+    ],
+  },
+  {
+    id: 'intermediario', icon: '🔮', title: 'Intermediário: aceitação e portais ε', level: 'Nível 2 — Médio', practice: ['rota', 'prever2', 'cacador'],
+    html: `
+      <h4>Regra de aceitação</h4>
+      <p>Uma palavra w é <b>aceita</b> se <b>pelo menos um</b> percurso consome w inteira e termina num estado final. Em símbolos: <b>Sₙ ∩ F ≠ ∅</b>.</p>
+      <ul>
+        <li>Uma rota que termina fora do tesouro <b>não prova</b> que a palavra é rejeitada: outro ramo pode ter chegado lá.</li>
+        <li>A palavra só é <b>rejeitada</b> quando <b>nenhum</b> percurso termina em F (inclusive quando Sₙ = ∅).</li>
+        <li>Chegar ao tesouro <b>no meio</b> da palavra não basta: é preciso consumir a entrada inteira.</li>
+      </ul>
+      <div class="example"><b>Exemplo:</b> no AFND “termina em ab”, a rota q0 —a→ q0 —b→ q0 termina em q0 (não final). Mas a rota q0 —a→ q1 —b→ q2 termina em q2. Como existe essa segunda rota, <b>ab é aceita</b>.</div>
+      <h4>Transições vazias (ε)</h4>
+      <p>Uma transição <b>ε</b> muda de estado <b>sem ler letra</b>. No jogo, é um portal violeta: assim que um explorador chega numa sala com portal, uma cópia dele atravessa “de graça”.</p>
+      <p>O <b>fecho-ε</b> de um conjunto S, escrito fecho-ε(S), são todos os estados alcançáveis a partir de S usando só transições ε (incluindo os próprios estados de S).</p>
+      <div class="example"><b>Exemplo (mapa “a·b⁺” do nível 2.2):</b> há um portal q0 —ε→ qE.
+        <table class="grid kt"><tr><th>passo</th><th>letra</th><th>conjunto</th></tr>
+        <tr><td>S₀</td><td>—</td><td>fecho-ε({q0}) = {q0, qE}</td></tr>
+        <tr><td>S₁</td><td>a</td><td>δ(q0,a) ∪ δ(qE,a) = {q1, q2} ∪ {q2} = {q1, q2}</td></tr>
+        <tr><td>S₂</td><td>b</td><td>δ(q1,b) ∪ δ(q2,b) = {qF, qD}</td></tr></table>
+        qF é final: <b>ab é aceita</b>. Note que S₀ já começa com dois estados por causa do portal.</div>
+      <div class="concept">Fórmula de cada passo: <b>Sᵢ₊₁ = fecho-ε( ⋃ δ(q, aᵢ) )</b>, para todo q em Sᵢ. E o começo é <b>S₀ = fecho-ε({q0})</b>.</div>`,
+    quiz: [
+      { q: 'Sua rota terminou fora do tesouro. O que se pode concluir?', opts: ['A palavra é rejeitada.', 'Nada ainda: é preciso ver se algum outro percurso chega a F.', 'A palavra é aceita.'], ok: 1,
+        why: 'No AFND basta um percurso aceitar. Uma rota que falha é só um ramo; a decisão depende de Sₙ inteiro.' },
+      { q: 'Se q0 —ε→ q1 e q1 —ε→ q2, quanto é fecho-ε({q0})?', opts: ['{q0}', '{q0, q1}', '{q0, q1, q2}'], ok: 2,
+        why: 'O fecho segue portais em cadeia: de q0 chega-se a q1 e, de q1, a q2. O próprio q0 também entra.' },
+    ],
+  },
+  {
+    id: 'avancado', icon: '🔥', title: 'Avançado: rotas, projeto e equivalência', level: 'Nível 3 — Difícil e extensão', practice: ['escrever', 'prever3', 'arquiteto', 'cartografo'],
+    html: `
+      <h4>Escrever uma rota formal</h4>
+      <p>Uma rota é uma sequência de passos <code>estado —símbolo→ estado</code>. Ela é <b>válida</b> se cada passo existe em δ e, juntando os símbolos (ignorando ε), obtém-se exatamente a palavra dada.</p>
+      <div class="example"><b>Exemplo (mapa “Torres e túneis”, palavra <code>abb</code>):</b><br>
+        <code>q0 —a→ q0 —ε→ q3 —b→ q4 —b→ qG</code><br>
+        Os símbolos lidos são a, b, b = <b>abb</b>, e qG é final. Essa rota é uma <b>testemunha</b> de que abb é aceita.</div>
+      <h4>Fecho-ε em cadeia</h4>
+      <p>Portais podem levar a outros portais. No mapa do nível 3.2, q0 ⇒ q3 e q4 ⇒ q1. Sempre que um estado entra no conjunto, verifique se ele abre um novo portal, até nada mudar.</p>
+      <h4>Projetar um AFND para uma linguagem</h4>
+      <p>Para reconhecer uma linguagem L, o AFND precisa: (1) ter um caminho até F para <b>toda</b> palavra de L; (2) <b>não</b> ter caminho até F para nenhuma palavra fora de L. Teste com palavras dos dois tipos.</p>
+      <div class="example"><b>Exemplo — palavras que contêm “aa” ou “bb”:</b> q0 fica lendo qualquer letra (laço a,b) e “aposta” quando começa o par: q0 —a→ qA —a→ qF e q0 —b→ qB —b→ qF; qF tem laço a,b para ler o resto. Um ε no lugar errado (por exemplo q0 —ε→ qF) faria o autômato aceitar <i>todas</i> as palavras.</div>
+      <h4>Todo AFND tem um AFD equivalente (extensão opcional)</h4>
+      <p>A <b>construção de subconjuntos</b> transforma cada conjunto Sᵢ que pode aparecer num único estado de um AFD:</p>
+      <ul>
+        <li>estado inicial do AFD: fecho-ε({q0});</li>
+        <li>δ<sub>D</sub>(S, x) = fecho-ε( ⋃<sub>q∈S</sub> δ(q, x) );</li>
+        <li>um estado S do AFD é final se S contém algum estado de F.</li>
+      </ul>
+      <div class="example"><b>Exemplo — AFND “termina em ab” convertido:</b>
+        <table class="grid kt"><tr><th>δ<sub>D</sub></th><th>a</th><th>b</th></tr>
+        <tr><td class="l">→ {q0}</td><td>{q0,q1}</td><td>{q0}</td></tr>
+        <tr><td class="l">{q0,q1}</td><td>{q0,q1}</td><td>{q0,q2}</td></tr>
+        <tr><td class="l">* {q0,q2}</td><td>{q0,q1}</td><td>{q0}</td></tr></table>
+        O AFD tem 3 estados, embora pudesse ter até 2³ = 8. Só os conjuntos alcançáveis entram.</div>
+      <div class="concept">AFND e AFD reconhecem <b>exatamente as mesmas linguagens</b> (as linguagens regulares). O não determinismo não aumenta o poder, mas deixa muitos autômatos menores e mais fáceis de projetar.</div>`,
+    quiz: [
+      { q: 'A rota “q0 —a→ q1 —ε→ q2 —b→ q3” consome qual palavra?', opts: ['aεb', 'ab', 'a'], ok: 1,
+        why: 'ε não é símbolo da entrada: os símbolos lidos são só a e b, ou seja, “ab”.' },
+      { q: 'Na construção de subconjuntos, quando um estado do AFD é final?', opts: ['Quando todos os seus estados são finais.', 'Quando contém pelo menos um estado final do AFND.', 'Quando é o conjunto vazio.'], ok: 1,
+        why: 'Ele representa “todos os lugares onde o AFND pode estar”; basta um deles ser final para aceitar.' },
+    ],
+  },
+  {
+    id: 'erros', icon: '⚠️', title: 'Erros comuns', level: 'Revisão',
+    html: `
+      <table class="grid kt">
+        <tr><th>Erro</th><th>Correção</th></tr>
+        <tr><td class="l">“Minha rota falhou, então a palavra é rejeitada.”</td><td>Basta <b>um</b> percurso aceitar. Olhe o conjunto Sₙ inteiro.</td></tr>
+        <tr><td class="l">Esquecer o fecho-ε no início</td><td>S₀ é fecho-ε({q0}), não apenas {q0}.</td></tr>
+        <tr><td class="l">Parar o fecho-ε no primeiro portal</td><td>Siga portais em cadeia até o conjunto parar de crescer.</td></tr>
+        <tr><td class="l">Aceitar porque passou pelo tesouro no meio</td><td>Só conta onde o percurso está <b>depois</b> da última letra.</td></tr>
+        <tr><td class="l">Achar que ∅ é erro do jogo</td><td>Conjunto vazio significa que todos os ramos morreram: a palavra é rejeitada.</td></tr>
+        <tr><td class="l">Contar ε como letra da palavra</td><td>ε é transição vazia; não aparece na palavra lida.</td></tr>
+      </table>`,
+  },
+  {
+    id: 'refs', icon: '📚', title: 'Referências', level: 'Para aprofundar',
+    html: `
+      <p>Conteúdo baseado na bibliografia usada na disciplina Teoria da Computação:</p>
+      <ul class="refs">
+        <li>HOPCROFT, J. E.; MOTWANI, R.; ULLMAN, J. D. <i>Introdução à teoria de autômatos, linguagens e computação</i>. 2. ed. Rio de Janeiro: Campus/Elsevier, 2002. Cap. 2 (autômatos finitos, AFND, ε-transições e construção de subconjuntos). Edição original: <i>Introduction to Automata Theory, Languages, and Computation</i>, 3. ed., Pearson, 2006.</li>
+        <li>SIPSER, M. <i>Introdução à teoria da computação</i>. 2. ed. São Paulo: Cengage Learning, 2007. Seção 1.2 (não determinismo e equivalência entre AFND e AFD).</li>
+        <li>MENEZES, P. B. <i>Linguagens formais e autômatos</i>. 6. ed. Porto Alegre: Bookman, 2011. Cap. 3 (linguagens regulares: autômato finito não determinístico e com movimentos vazios).</li>
+      </ul>
+      <p class="subtle">As seções indicadas são as que tratam de AFND em cada livro; confira a numeração na edição disponível na biblioteca.</p>`,
+  },
+];
+
+const KNOW_FOR_WORLD = { 1: 'basico', 2: 'intermediario', 3: 'avancado', 4: 'avancado', 0: 'jogar' };
+
+let knowReturn = null;
+function showKnow(sectionId = 'jogar') {
+  knowReturn = level ? level.id : null;
+  closeModal();
+  $('home').classList.add('hidden'); $('game').classList.add('hidden'); $('know').classList.remove('hidden');
+  $('knowBack').textContent = knowReturn ? '← Voltar ao nível' : '← Início';
+  $('knowNav').innerHTML = KNOW.map(s => `<button class="knav" data-sec="${s.id}"><span>${s.icon}</span><span>${s.title}<small>${s.level}</small></span></button>`).join('');
+  $('knowNav').querySelectorAll('.knav').forEach(b => b.onclick = () => openKnowSection(b.dataset.sec));
+  openKnowSection(sectionId);
+}
+
+function openKnowSection(id) {
+  const s = KNOW.find(k => k.id === id) || KNOW[0];
+  $('knowNav').querySelectorAll('.knav').forEach(b => b.classList.toggle('on', b.dataset.sec === s.id));
+  const i = KNOW.indexOf(s), prev = KNOW[i - 1], next = KNOW[i + 1];
+  let h = `<div class="klevel">${s.level}</div><h2>${s.icon} ${s.title}</h2>${s.html}`;
+  if (s.quiz) {
+    h += `<h4>✅ Teste rápido</h4>` + s.quiz.map((q, qi) => `<div class="kq" data-q="${qi}"><p><b>${qi + 1}.</b> ${q.q}</p>
+      <div class="kopts">${q.opts.map((o, oi) => `<button class="secondary" data-o="${oi}">${o}</button>`).join('')}</div><div class="kfb" aria-live="polite"></div></div>`).join('');
+  }
+  if (s.practice) {
+    h += `<h4>🎯 Praticar no jogo</h4><div class="row">` + s.practice.map(pid => {
+      const l = LEVELS.find(x => x.id === pid), li = LEVELS.indexOf(l), w = l.world;
+      const num = `${w}.${LEVELS.filter(x => x.world === w).indexOf(l) + 1}`;
+      return `<button data-play="${pid}" ${isUnlocked(li) ? '' : 'disabled title="Conclua os níveis anteriores ou libere todos na tela inicial"'}>${l.icon} ${num} ${l.title}${isUnlocked(li) ? '' : ' 🔒'}</button>`;
+    }).join('') + '</div>';
+  }
+  h += `<div class="row knext">${prev ? `<button class="ghost" data-sec="${prev.id}">← ${prev.title}</button>` : ''}${next ? `<button class="ghost" data-sec="${next.id}">${next.title} →</button>` : ''}</div>`;
+  const box = $('knowBody'); box.innerHTML = h; box.scrollTop = 0;
+  box.querySelectorAll('[data-sec]').forEach(b => b.onclick = () => { openKnowSection(b.dataset.sec); window.scrollTo(0, 0); });
+  box.querySelectorAll('[data-play]').forEach(b => b.onclick = () => { $('know').classList.add('hidden'); startLevel(b.dataset.play); });
+  box.querySelectorAll('.kq').forEach(div => {
+    const q = s.quiz[+div.dataset.q];
+    div.querySelectorAll('[data-o]').forEach(b => b.onclick = () => {
+      const ok = +b.dataset.o === q.ok;
+      div.querySelectorAll('[data-o]').forEach(x => x.classList.remove('kok', 'kbad'));
+      b.classList.add(ok ? 'kok' : 'kbad');
+      div.querySelector('.kfb').innerHTML = (ok ? '✅ <b>Certo!</b> ' : '❌ <b>Ainda não.</b> ') + q.why;
+    });
+  });
+}
+
+function leaveKnow() {
+  $('know').classList.add('hidden');
+  if (knowReturn && level && level.id === knowReturn) { $('game').classList.remove('hidden'); window.scrollTo(0, 0); }
+  else showHome();
+}
+
+/* ---------- QR code para compartilhar o jogo ---------- */
+function showShare() {
+  const here = /^https?:/.test(location.href) ? location.href.split('#')[0] : '';
+  const saved = localStorage.getItem('labirinto-share-url') || here;
+  openModal('📱 QR code do jogo', '', `
+    <p>Mostre este QR code na apresentação para os colegas abrirem o jogo no celular.
+       Cole abaixo o endereço onde o jogo está hospedado (GitHub Pages ou Vercel).</p>
+    <label for="shareUrl">Link do jogo</label>
+    <input id="shareUrl" class="mono" placeholder="https://seu-usuario.github.io/labirinto-de-marcadores/" value="${esc(saved)}">
+    <div class="qrbox"><canvas id="qrCanvas" aria-label="QR code do link"></canvas><div id="qrMsg" class="subtle"></div></div>`,
+    [{ label: '⬇ Baixar PNG', cls: 'secondary', fn: () => {
+        const c = $('qrCanvas'); if (!c.width) return;
+        const a = document.createElement('a'); a.download = 'qrcode-labirinto.png'; a.href = c.toDataURL('image/png'); a.click();
+      } },
+     { label: 'Fechar', cls: '', fn: closeModal }]);
+  const upd = () => {
+    const u = $('shareUrl').value.trim(), c = $('qrCanvas');
+    if (!u) { c.width = c.height = 0; $('qrMsg').textContent = 'Cole o link para gerar o QR code.'; return; }
+    try { const q = QR.draw(c, u, 8); localStorage.setItem('labirinto-share-url', u); $('qrMsg').textContent = `QR code versão ${q.version}, correção de erros nível M. Gerado no próprio navegador, sem serviços externos.`; }
+    catch (e) { c.width = c.height = 0; $('qrMsg').textContent = e.message; }
+  };
+  $('shareUrl').addEventListener('input', upd); upd();
+}
+
+$('btnKnow').onclick = () => showKnow('previo');
+$('btnHow').onclick = () => showKnow('jogar');
+$('btnShare').onclick = showShare;
+$('btnKnowLvl').onclick = () => showKnow(KNOW_FOR_WORLD[level?.world ?? 0] || 'jogar');
+$('knowBack').onclick = leaveKnow;
+
+/* =============================================================
+   12. INÍCIO
+   ============================================================= */
+showHome();
+</script>
+</body>
+</html>
